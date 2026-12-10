@@ -971,8 +971,16 @@
 
         let pathGenerator = d3.geoPath().projection(projection);
 
+        function getMaxZoom() {
+            return window.innerWidth < 640 ? 64 : 28;
+        }
+
+        function getTurkeyFocusScale() {
+            return window.innerWidth < 640 ? 8.5 : 6.8;
+        }
+
         const zoom = d3.zoom()
-            .scaleExtent([1, 28])
+            .scaleExtent([1, getMaxZoom()])
             .clickDistance(16) // Akıllı tahtada parmak dokunuşundaki mikro kaymaları sürükleme saymaz, ama sürüklemeyi tıklamadan kesin ayırır
             .filter((event) => {
                 // Sağ tık hariç tüm dokunmatik (tek/çift parmak) ve fare hareketlerine izin ver
@@ -1748,7 +1756,7 @@
                     resetMapView();
                 } else if (tab === 'iller') {
                     state.layers = { continents: false, oceans: false, countries: false, deserts: false, provinces: true };
-                    focusOnCoordinates(35.2, 39.0, 6.8);
+                    focusOnCoordinates(35.2, 39.0, getTurkeyFocusScale());
                 }
 
                 syncFilterCheckboxes();
@@ -1796,7 +1804,7 @@
             state.layers.provinces = true;
             syncFilterCheckboxes();
             updateLayerVisibility();
-            focusOnCoordinates(35.2, 39.0, 6.8);
+            focusOnCoordinates(35.2, 39.0, getTurkeyFocusScale());
         });
 
         document.getElementById('close-info-card').addEventListener('click', () => {
@@ -2050,7 +2058,7 @@
 
             if (nextItem.type === 'province') {
                 state.layers = { continents: false, oceans: false, countries: false, deserts: false, provinces: true };
-                focusOnCoordinates(35.2, 39.0, 6.8);
+                focusOnCoordinates(35.2, 39.0, getTurkeyFocusScale());
             } else if (nextItem.type === 'desert') {
                 state.layers = { continents: false, oceans: false, countries: false, deserts: true, provinces: false };
                 if (state.currentZoomK > 2.5) resetMapView();
@@ -2176,6 +2184,7 @@
             resizeTimer = setTimeout(() => {
                 width = mapContainer.clientWidth || window.innerWidth;
                 height = mapContainer.clientHeight || (window.innerHeight - 60);
+                zoom.scaleExtent([1, getMaxZoom()]);
                 svg.attr('viewBox', `0 0 ${width} ${height}`);
                 projection = d3.geoNaturalEarth1()
                     .scale(Math.min(width / 5.4, height / 3.2))
