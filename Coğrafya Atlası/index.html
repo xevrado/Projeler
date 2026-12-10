@@ -1545,7 +1545,7 @@
 
         function updateZoomDependentStyles() {
             const k = state.currentZoomK || 1;
-            const markerScale = Math.max(0.28, 1 / Math.pow(k, 0.62));
+            const markerScale = 1 / Math.max(1, k);
             const provinceLabelScale = k * Math.pow(Math.max(1, k / 3.2), 0.15);
 
             gDeserts.selectAll('g.desert-marker').attr('transform', d => {
@@ -1651,7 +1651,7 @@
         function showHighlightMarker(lon, lat, color = '#38bdf8', wrongCoords = null) {
             gHighlight.selectAll('*').remove();
             const k = state.currentZoomK || 1;
-            const s = Math.max(0.22, 1 / Math.pow(k, 0.65));
+            const s = 1 / Math.max(1, k);
 
             if (wrongCoords) {
                 const wProj = projection([wrongCoords.lon, wrongCoords.lat]);
