@@ -120,6 +120,170 @@
         .marker-group:hover {
             filter: brightness(1.15);
         }
+
+        @media (max-width: 639px) {
+            body {
+                height: 100dvh;
+            }
+
+            header {
+                gap: 6px !important;
+                padding: 6px 8px 7px !important;
+            }
+
+            header>div:first-child {
+                max-width: 68%;
+            }
+
+            header h1 {
+                font-size: 14px !important;
+            }
+
+            header>div:first-child>div:first-child {
+                width: 32px;
+                height: 32px;
+                border-radius: 9px;
+            }
+
+            #main-nav {
+                order: 3;
+                width: 100%;
+                max-width: 100%;
+                margin: 0;
+                padding: 3px !important;
+                scrollbar-width: none;
+            }
+
+            #main-nav::-webkit-scrollbar {
+                display: none;
+            }
+
+            #main-nav .nav-btn {
+                min-height: 34px;
+                padding: 7px 9px !important;
+                font-size: 11px;
+            }
+
+            header>div:last-child {
+                width: auto !important;
+                flex: 1;
+                min-width: 0;
+                justify-content: flex-end;
+            }
+
+            #search-input {
+                min-height: 34px;
+                padding-top: 7px;
+                padding-bottom: 7px;
+            }
+
+            #search-results {
+                top: 52px;
+                bottom: auto;
+            }
+
+            #theme-toggle {
+                width: 34px;
+                height: 34px;
+                padding: 8px;
+            }
+
+            #filter-panel {
+                top: 8px;
+                left: 8px;
+                width: min(220px, calc(100vw - 96px));
+                border-radius: 14px;
+            }
+
+            #filter-panel>div:first-child {
+                padding: 8px 10px;
+            }
+
+            #filter-panel-body {
+                max-height: min(48dvh, 360px);
+                padding: 8px;
+            }
+
+            #filter-panel-body label,
+            #filter-panel-body button {
+                min-height: 38px;
+            }
+
+            #quiz-panel {
+                top: 8px;
+                left: 8px;
+                right: 8px;
+                max-height: calc(100dvh - 180px);
+                overflow-y: auto;
+                border-radius: 14px;
+                padding: 12px;
+            }
+
+            #quiz-panel>div:first-child {
+                gap: 6px;
+            }
+
+            #quiz-target-name {
+                font-size: 17px;
+            }
+
+            #info-card {
+                top: auto;
+                left: 8px;
+                right: 8px;
+                bottom: 58px;
+                width: auto;
+                max-height: 42dvh;
+                border-radius: 14px;
+            }
+
+            #info-card-header {
+                padding: 10px 12px;
+            }
+
+            #info-card>div:last-child {
+                max-height: calc(42dvh - 76px);
+                overflow-y: auto;
+                padding: 10px 12px;
+            }
+
+            main>div.absolute.bottom-4.right-4 {
+                right: 8px !important;
+                bottom: 58px !important;
+            }
+
+            #zoom-in,
+            #zoom-out,
+            #zoom-reset {
+                padding: 8px;
+            }
+
+            main>div.absolute.bottom-4.left-1\\/2 {
+                bottom: 8px;
+                max-width: calc(100vw - 88px);
+                overflow: hidden;
+                text-overflow: ellipsis;
+                font-size: 8px;
+            }
+
+            #map-container svg {
+                min-height: 0;
+            }
+        }
+
+        @media (max-width: 380px) {
+            header h1 {
+                font-size: 12px !important;
+            }
+
+            #filter-panel {
+                width: calc(100vw - 80px);
+            }
+
+            #quiz-panel {
+                padding: 10px;
+            }
+        }
     </style>
 </head>
 
@@ -772,7 +936,7 @@
         const svg = d3.select('#map-container')
             .append('svg')
             .attr('viewBox', `0 0 ${width} ${height}`)
-            .attr('preserveAspectRatio', 'xMidYMid slice');
+            .attr('preserveAspectRatio', 'xMidYMid meet');
 
         const defs = svg.append('defs');
         const oceanGrad = defs.append('radialGradient')
@@ -802,7 +966,7 @@
         const gHighlight = gMain.append('g').attr('id', 'layer-highlight');
 
         let projection = d3.geoNaturalEarth1()
-            .scale(width / 5.4)
+            .scale(Math.min(width / 5.4, height / 3.2))
             .translate([width / 2, height / 1.92]);
 
         let pathGenerator = d3.geoPath().projection(projection);
@@ -1006,6 +1170,7 @@
 
         function drawTurkeyProvincesGeoJSON(features) {
             const provByName = new Map(TURKEY_PROVINCES.map(p => [normalizeTrName(p.name), p]));
+            provByName.set('afyon', provByName.get('afyonkarahisar'));
             const provinceLabels = [];
 
             gProvinces.selectAll('path.province-path')
@@ -2004,37 +2169,56 @@
         // =========================================================================
         // 10. PENCERE YENİDEN BOYUTLANDIRMA VE BAŞLATMA
         // =========================================================================
-        window.addEventListener('resize', () => {
-            width = mapContainer.clientWidth || window.innerWidth;
-            height = mapContainer.clientHeight || (window.innerHeight - 60);
-            svg.attr('viewBox', `0 0 ${width} ${height}`);
-            projection = d3.geoNaturalEarth1()
-                .scale(width / 5.4)
-                .translate([width / 2, height / 1.92]);
-            pathGenerator = d3.geoPath().projection(projection);
+        let resizeTimer = null;
 
-            gGraticule.selectAll('path').attr('d', pathGenerator);
-            gCountries.selectAll('path.country-path').attr('d', pathGenerator);
-            if (provincesUsingFallback) {
-                gProvinces.selectAll('*').remove();
-                drawTurkeyProvincesVoronoiFallback();
-            } else {
-                gProvinces.selectAll('path.province-path').attr('d', pathGenerator);
-            }
+        function handleMapResize() {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                width = mapContainer.clientWidth || window.innerWidth;
+                height = mapContainer.clientHeight || (window.innerHeight - 60);
+                svg.attr('viewBox', `0 0 ${width} ${height}`);
+                projection = d3.geoNaturalEarth1()
+                    .scale(Math.min(width / 5.4, height / 3.2))
+                    .translate([width / 2, height / 1.92]);
+                pathGenerator = d3.geoPath().projection(projection);
 
-            gCountries.selectAll('.country-label-group').attr('transform', d => {
-                const coords = projection([d.lon, d.lat]);
-                return coords ? `translate(${coords[0]}, ${coords[1]})` : 'translate(-999,-999)';
-            });
-            gProvinces.selectAll('.province-label-group').attr('transform', d => {
-                const coords = projection([d.lon, d.lat]);
-                return coords ? `translate(${coords[0]}, ${coords[1]})` : 'translate(-999,-999)';
-            });
-            updateZoomDependentStyles();
-        });
+                gGraticule.selectAll('path').attr('d', pathGenerator);
+                gCountries.selectAll('path.country-path').attr('d', pathGenerator);
+                if (provincesUsingFallback) {
+                    gProvinces.selectAll('*').remove();
+                    drawTurkeyProvincesVoronoiFallback();
+                } else {
+                    gProvinces.selectAll('path.province-path').attr('d', pathGenerator);
+                }
+
+                gCountries.selectAll('.country-label-group').attr('transform', d => {
+                    const coords = projection([d.lon, d.lat]);
+                    return coords ? `translate(${coords[0]}, ${coords[1]})` : 'translate(-999,-999)';
+                });
+                gProvinces.selectAll('.province-label-group').attr('transform', d => {
+                    const coords = projection([d.lon, d.lat]);
+                    return coords ? `translate(${coords[0]}, ${coords[1]})` : 'translate(-999,-999)';
+                });
+                updateZoomDependentStyles();
+            }, 80);
+        }
+
+        window.addEventListener('resize', handleMapResize);
+
+        if ('ResizeObserver' in window) {
+            new ResizeObserver(handleMapResize).observe(mapContainer);
+        }
 
         window.onload = function () {
             lucide.createIcons();
+
+            if (window.innerWidth < 640) {
+                const filterBody = document.getElementById('filter-panel-body');
+                const filterChevron = document.getElementById('filter-chevron');
+                filterBody.classList.add('hidden');
+                filterChevron.style.transform = 'rotate(180deg)';
+            }
+
             initMapData();
         };
     </script>
