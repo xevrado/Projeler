@@ -1,0 +1,2043 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coğrafya Atlası</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        }
+    </script>
+
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- D3.js & TopoJSON Client -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/topojson-client@3"></script>
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        h1,
+        h2,
+        h3,
+        .brand-font {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(148, 163, 184, 0.12);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.45);
+            border-radius: 999px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.75);
+        }
+
+        /* Harita SVG Stilleri */
+        #map-container {
+            touch-action: none;
+        }
+
+        #map-container svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: grab;
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #map-container svg:active {
+            cursor: grabbing;
+        }
+
+        .country-path,
+        .province-path {
+            transition: fill 0.22s ease, stroke 0.22s ease, opacity 0.25s ease;
+        }
+
+        .country-path:hover,
+        .province-path:hover {
+            filter: brightness(1.16);
+        }
+
+        .pulse-ring {
+            animation: pulseAnim 1.6s infinite ease-out;
+            transform-origin: center;
+            transform-box: fill-box;
+        }
+
+        @keyframes pulseAnim {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.95;
+            }
+
+            70% {
+                transform: scale(2.35);
+                opacity: 0;
+            }
+
+            100% {
+                transform: scale(2.35);
+                opacity: 0;
+            }
+        }
+
+        .marker-group {
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+
+        .marker-group:hover {
+            filter: brightness(1.15);
+        }
+    </style>
+</head>
+
+<body
+    class="dark bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 h-screen flex flex-col transition-colors duration-300">
+
+    <!-- ÜST NAVBAR -->
+    <header
+        class="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 lg:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30 shrink-0 shadow-md transition-colors duration-300">
+        <!-- Marka / Logo -->
+        <div class="flex items-center gap-2.5">
+            <div
+                class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-md shadow-sky-500/20">
+                <i data-lucide="globe" class="w-5 h-5 text-white"></i>
+            </div>
+            <div>
+                <h1
+                    class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white leading-none">
+                    Coğrafya Atlası</h1>
+            </div>
+        </div>
+
+        <!-- Sekmeler (Navigation Tabs) -->
+        <nav id="main-nav"
+            class="flex items-center gap-1 overflow-x-auto max-w-full py-1 px-1 bg-slate-100 dark:bg-slate-950/70 rounded-xl border border-slate-200 dark:border-slate-800/80 transition-colors">
+            <button data-tab="karma"
+                class="nav-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 bg-sky-600 text-white shadow-sm">
+                <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+                <span>Karma Harita</span>
+            </button>
+            <button data-tab="kitalar"
+                class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
+                <i data-lucide="compass" class="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400"></i>
+                <span>Kıtalar & Okyanuslar</span>
+            </button>
+            <button data-tab="ulkeler"
+                class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
+                <i data-lucide="flag" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+                <span>Önemli Ülkeler</span>
+            </button>
+            <button data-tab="coller"
+                class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
+                <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i>
+                <span>Çöller</span>
+            </button>
+            <button data-tab="iller"
+                class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium whitespace-nowrap transition-all flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800">
+                <i data-lucide="map" class="w-3.5 h-3.5 text-rose-600 dark:text-rose-400"></i>
+                <span>Türkiye İlleri</span>
+            </button>
+            <button data-tab="test"
+                class="nav-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 text-amber-700 dark:text-amber-300 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30">
+                <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                <span>Harita Testi</span>
+            </button>
+        </nav>
+
+        <!-- Sağ Araçlar: Arama Kutusu, Akıllı Tahta Modu, Tam Ekran & Tema -->
+        <div class="flex items-center gap-2 w-full sm:w-auto order-last sm:order-none">
+            <!-- Arama Kutusu -->
+            <div class="relative flex-1 sm:w-52 lg:w-64">
+                <div class="relative flex items-center">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none"></i>
+                    <input id="search-input" type="text" autocomplete="off" placeholder="Ülke, il veya yer ara..."
+                        class="w-full bg-slate-100 dark:bg-slate-950/90 border border-slate-300 dark:border-slate-700/80 focus:border-sky-500 focus:ring-1 focus:ring-sky-500 rounded-xl pl-9 pr-8 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 outline-none transition-all">
+                    <button id="clear-search" type="button"
+                        class="hidden absolute right-2.5 text-slate-400 hover:text-slate-700 dark:hover:text-white">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+                <!-- Arama Sonuçları Açılır Listesi -->
+                <div id="search-results"
+                    class="hidden fixed sm:absolute left-3 right-3 sm:left-0 sm:right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl max-h-72 overflow-y-auto z-50 divide-y divide-slate-100 dark:divide-slate-800">
+                </div>
+            </div>
+
+            <!-- Gündüz / Gece Modu Butonu -->
+            <button id="theme-toggle"
+                class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-amber-300 transition-all shrink-0 shadow-sm"
+                title="Gündüz / Gece Modunu Değiştir">
+                <i data-lucide="sun" id="theme-icon-sun" class="w-4 h-4"></i>
+                <i data-lucide="moon" id="theme-icon-moon" class="w-4 h-4 hidden text-indigo-600"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- ANA İÇERİK ALANI -->
+    <main class="relative flex-1 overflow-hidden bg-[#dbeafe] dark:bg-[#061529] transition-colors duration-300">
+
+        <!-- Yükleniyor Göstergesi -->
+        <div id="loading-overlay"
+            class="absolute inset-0 bg-white/90 dark:bg-slate-950/90 z-40 flex flex-col items-center justify-center gap-3">
+            <div class="w-11 h-11 border-4 border-sky-500/30 border-t-sky-500 rounded-full animate-spin"></div>
+            <p class="text-sm font-medium text-slate-700 dark:text-slate-300">Dünya ve Türkiye harita katmanları
+                yükleniyor...</p>
+        </div>
+
+        <!-- HARİTA TUVALİ (SVG) -->
+        <div id="map-container" class="w-full h-full relative"></div>
+
+        <!-- SOL KONTROL PANELİ: KATMAN FİLTRELERİ (Keşif Modlarında Görünür) -->
+        <aside id="filter-panel"
+            class="absolute top-3 left-3 z-20 w-64 sm:w-72 bg-white/92 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200/90 dark:border-slate-800/90 rounded-2xl shadow-2xl transition-all duration-300">
+            <div
+                class="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200">Harita
+                        Katmanları</span>
+                </div>
+                <button id="toggle-filter-body"
+                    class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                    title="Paneli Daralt/Genişlet">
+                    <i data-lucide="chevron-up" id="filter-chevron" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div id="filter-panel-body" class="p-3 space-y-2 max-h-[65vh] overflow-y-auto">
+                <!-- Katman 1: Kıtalar -->
+                <label
+                    class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800/80 cursor-pointer transition-colors">
+                    <div class="flex items-center gap-2.5">
+                        <span
+                            class="w-3 h-3 rounded-full bg-indigo-500 dark:bg-indigo-400 shadow-sm shadow-indigo-400/50"></span>
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">Kıtalar</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">7 Büyük Kıta</div>
+                        </div>
+                    </div>
+                    <input type="checkbox" data-layer="continents" checked
+                        class="layer-toggle w-4 h-4 accent-sky-600 dark:accent-sky-500 rounded cursor-pointer">
+                </label>
+
+                <!-- Katman 2: Okyanuslar -->
+                <label
+                    class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800/80 cursor-pointer transition-colors">
+                    <div class="flex items-center gap-2.5">
+                        <span
+                            class="w-3 h-3 rounded-full bg-cyan-500 dark:bg-cyan-400 shadow-sm shadow-cyan-400/50"></span>
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">Okyanuslar</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">3 Büyük Okyanus</div>
+                        </div>
+                    </div>
+                    <input type="checkbox" data-layer="oceans" checked
+                        class="layer-toggle w-4 h-4 accent-sky-600 dark:accent-sky-500 rounded cursor-pointer">
+                </label>
+
+                <!-- Katman 3: Önemli Ülkeler -->
+                <label
+                    class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800/80 cursor-pointer transition-colors">
+                    <div class="flex items-center gap-2.5">
+                        <span
+                            class="w-3 h-3 rounded-full bg-emerald-500 dark:bg-emerald-400 shadow-sm shadow-emerald-400/50"></span>
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">Önemli Ülkeler</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">58 Ülke & Bölge</div>
+                        </div>
+                    </div>
+                    <input type="checkbox" data-layer="countries" checked
+                        class="layer-toggle w-4 h-4 accent-emerald-600 dark:accent-emerald-500 rounded cursor-pointer">
+                </label>
+
+                <!-- Katman 4: Çöller -->
+                <label
+                    class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800/80 cursor-pointer transition-colors">
+                    <div class="flex items-center gap-2.5">
+                        <span
+                            class="w-3 h-3 rounded-full bg-amber-500 dark:bg-amber-400 shadow-sm shadow-amber-400/50"></span>
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">Büyük Çöller</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">12 Dünya Çölü</div>
+                        </div>
+                    </div>
+                    <input type="checkbox" data-layer="deserts" checked
+                        class="layer-toggle w-4 h-4 accent-amber-600 dark:accent-amber-500 rounded cursor-pointer">
+                </label>
+
+                <!-- Katman 5: Türkiye İlleri -->
+                <label
+                    class="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800/80 cursor-pointer transition-colors">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-3 h-3 rounded-full bg-rose-500 shadow-sm shadow-rose-500/50"></span>
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100">Türkiye'nin İlleri
+                            </div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400">81 Türkiye İli</div>
+                        </div>
+                    </div>
+                    <input type="checkbox" data-layer="provinces" checked
+                        class="layer-toggle w-4 h-4 accent-rose-600 dark:accent-rose-500 rounded cursor-pointer">
+                </label>
+
+                <!-- Etiket Görünürlüğü & Hızlı Odak Butonları -->
+                <div class="pt-1 border-t border-slate-200 dark:border-slate-800/90 space-y-2">
+                    <label
+                        class="flex items-center justify-between px-2 py-1 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <span>İsim Etiketleri</span>
+                        <input type="checkbox" id="toggle-labels" checked
+                            class="w-3.5 h-3.5 accent-sky-600 dark:accent-sky-500 rounded cursor-pointer">
+                    </label>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button id="btn-focus-world"
+                            class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition-colors flex items-center justify-center gap-1 border border-slate-200 dark:border-slate-700">
+                            <i data-lucide="globe-2" class="w-3 h-3 text-sky-600 dark:text-sky-400"></i> Tüm Dünya
+                        </button>
+                        <button id="btn-focus-turkey"
+                            class="px-2 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-medium text-rose-700 dark:text-rose-200 transition-colors flex items-center justify-center gap-1">
+                            <i data-lucide="map-pin" class="w-3 h-3 text-rose-600 dark:text-rose-400"></i> Türkiye'ye
+                            Git
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- HARİTA TESTİ PANELİ (Sadece Test Sekmesinde Açılır) -->
+        <aside id="quiz-panel"
+            class="hidden absolute top-3 left-3 right-3 sm:right-auto sm:w-96 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-amber-500/50 rounded-2xl shadow-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="p-1.5 rounded-lg bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                        <i data-lucide="target" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900 dark:text-white">Haritada Bul Testi</h2>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs font-bold">
+                    <span
+                        class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">Doğruluk
+                        <span id="quiz-accuracy">0%</span></span>
+                    <button id="quiz-reset-btn" type="button" aria-label="Testi sıfırla" title="Testi sıfırla"
+                        class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Kategori Seçimi -->
+            <div class="flex items-center gap-2">
+                <label class="text-xs text-slate-500 dark:text-slate-400 shrink-0">Kategori:</label>
+                <select id="quiz-category"
+                    class="flex-1 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-amber-500">
+                    <option value="all">Karma (Tüm Kategoriler)</option>
+                    <option value="countries">Önemli Ülkeler (58)</option>
+                    <option value="deserts">Büyük Çöller (12)</option>
+                    <option value="continents_oceans">Kıtalar & Okyanuslar (10)</option>
+                    <option value="provinces">Türkiye İlleri (81)</option>
+                </select>
+            </div>
+
+            <!-- Sorulan Hedef Kartı -->
+            <div
+                class="p-3.5 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-950 dark:to-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-1">
+                <span id="quiz-target-badge"
+                    class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-sky-500/20 text-sky-700 dark:text-sky-300">ÜLKE</span>
+                <div class="text-xs text-slate-500 dark:text-slate-400">Haritada şu yeri bulunuz:</div>
+                <div id="quiz-target-name"
+                    class="text-xl font-extrabold text-amber-600 dark:text-amber-400 tracking-tight">Yükleniyor...</div>
+            </div>
+
+            <!-- Geri Bildirim Mesajı -->
+            <div id="quiz-feedback" class="hidden p-3 rounded-xl text-xs leading-relaxed text-center"></div>
+
+            <!-- Kontrol Butonları -->
+            <div class="flex items-center gap-2">
+                <button id="quiz-hint-btn"
+                    class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors flex items-center justify-center gap-1.5">
+                    <i data-lucide="help-circle" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i> Yerini
+                    Göster
+                </button>
+                <button id="quiz-next-btn"
+                    class="flex-1 py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                    <span>Sonraki Soru</span> <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </aside>
+
+        <!-- SAĞ COĞRAFYA BİLGİ KARTI -->
+        <aside id="info-card"
+            class="hidden absolute top-3 right-3 z-20 w-72 sm:w-80 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-700/90 rounded-2xl shadow-2xl overflow-hidden transition-all duration-200">
+            <div id="info-card-header"
+                class="px-4 py-3 bg-gradient-to-r from-sky-500/15 to-indigo-500/10 dark:from-sky-600/30 dark:to-indigo-600/20 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-2">
+                <div>
+                    <span id="info-category"
+                        class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-sky-500/20 text-sky-700 dark:text-sky-300 mb-1">KATEGORİ</span>
+                    <h3 id="info-title"
+                        class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">Öğe Adı
+                    </h3>
+                </div>
+                <button id="close-info-card"
+                    class="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800/80 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3 text-xs sm:text-sm">
+                <div
+                    class="flex items-center gap-2 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 px-3 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800/80">
+                    <i data-lucide="map-pin" class="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0"></i>
+                    <div>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400 block">Konum / Bölge</span>
+                        <span id="info-region" class="font-semibold text-slate-900 dark:text-slate-100">-</span>
+                    </div>
+                </div>
+                <div class="space-y-1">
+                    <span
+                        class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Coğrafi
+                        Özellikler</span>
+                    <p id="info-desc" class="text-slate-700 dark:text-slate-200 leading-relaxed text-xs sm:text-[13px]">
+                        -</p>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ALT SAĞ ZOOM KONTROLLERİ -->
+        <div class="absolute bottom-4 right-4 z-20 flex flex-col items-end gap-2">
+            <div
+                class="flex flex-col bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border border-slate-200 dark:border-slate-700/90 rounded-xl shadow-xl overflow-hidden">
+                <button id="zoom-in"
+                    class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors border-b border-slate-200 dark:border-slate-800"
+                    title="Yakınlaştır (+)">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+                <button id="zoom-out"
+                    class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors border-b border-slate-200 dark:border-slate-800"
+                    title="Uzaklaştır (-)">
+                    <i data-lucide="minus" class="w-4 h-4"></i>
+                </button>
+                <button id="zoom-reset"
+                    class="p-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-sky-600 dark:text-sky-400 hover:text-sky-500 transition-colors"
+                    title="Haritayı Sıfırla">
+                    <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- ALT SOL HIZLI İPUCU ÇUBUĞU -->
+        <div
+            class="hidden md:flex items-center gap-3 absolute bottom-16 left-4 z-10 px-3.5 py-2 rounded-xl bg-white/85 dark:bg-slate-900/80 backdrop-blur-md border border-slate-200/80 dark:border-slate-800/80 text-[11px] text-slate-600 dark:text-slate-300 shadow-sm">
+            <span class="flex items-center gap-1"><i data-lucide="mouse-pointer-click"
+                    class="w-3.5 h-3.5 text-sky-600 dark:text-sky-400"></i> Bilgi için tıkla</span>
+            <span class="text-slate-300 dark:text-slate-600">•</span>
+            <span class="flex items-center gap-1"><i data-lucide="move"
+                    class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i> Sürükleyerek gez</span>
+            <span class="text-slate-300 dark:text-slate-600">•</span>
+            <span class="flex items-center gap-1"><i data-lucide="zoom-in"
+                    class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i> Tekerlek ile yakınlaş</span>
+        </div>
+
+        <div
+            class="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 text-[10px] text-slate-700/80 dark:text-slate-400/80 whitespace-nowrap drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+            <span class="font-semibold tracking-wide text-slate-900 dark:text-slate-200">© 2026 Ömer YENER</span>
+            <span class="mx-1 text-slate-500/80 dark:text-slate-500/80">·</span>
+            <span>Atatürk AİHL'ye Armağan</span>
+        </div>
+
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. COĞRAFİ VERİ SETLERİ (Kıtalar, Okyanuslar, Önemli Ülkeler, Çöller, 81 İl)
+        // =========================================================================
+
+        const CONTINENTS_DATA = [
+            { id: 'cont-na', name: 'Kuzey Amerika', category: 'Kıta', lat: 46, lon: -102, region: 'Kuzey ve Batı Yarımküre', desc: 'Kuzey Buz Denizi, Atlas Okyanusu ve Büyük Okyanus ile çevrilidir. Grönland adası da fiziki olarak bu kıtaya dahildir.' },
+            { id: 'cont-sa', name: 'Güney Amerika', category: 'Kıta', lat: -15, lon: -58, region: 'Güney ve Batı Yarımküre', desc: 'Büyük bölümü Güney Yarımküre’de yer alır. Batısında And Dağları, kuzeyinde ise dünyanın en büyük yağmur ormanı olan Amazon Havzası bulunur.' },
+            { id: 'cont-eu', name: 'Avrupa', category: 'Kıta', lat: 51, lon: 15, region: 'Kuzey Yarımküre', desc: 'Asya’nın batı uzantısı niteliğinde bir yarımadalar kıtasıdır. Ural Dağları ve Kafkaslar ile Asya’dan ayrılır.' },
+            { id: 'cont-af', name: 'Afrika', category: 'Kıta', lat: 6, lon: 21, region: 'Kuzey & Güney Yarımküre', desc: 'Ekvator çizgisinin tam ortasından geçtiği tek kıtadır. Kuzeyinde dünyanın en büyük sıcak çölü olan Sahra yer alır.' },
+            { id: 'cont-as', name: 'Asya', category: 'Kıta', lat: 43, lon: 92, region: 'Kuzey ve Doğu Yarımküre', desc: 'Yüzölçümü ve nüfus bakımından dünyanın en büyük kıtasıdır. Everest Tepesi ve dünyanın en derin gölü Baykal buradadır.' },
+            { id: 'cont-oc', name: 'Okyanusya', category: 'Kıta', lat: -24, lon: 135, region: 'Güney ve Doğu Yarımküre', desc: 'Avustralya anakarası ile Yeni Zelanda, Papua Yeni Gine ve Pasifik’teki binlerce adadan oluşan en küçük kıtadır.' },
+            { id: 'cont-an', name: 'Antarktika', category: 'Kıta', lat: -78, lon: 25, region: 'Güney Kutbu', desc: 'Güney Kutbu’nu çevreleyen, tamamına yakını kalın buz tabakalarıyla kaplı en soğuk ve en kurak kıtadır.' }
+        ];
+
+        const OCEANS_DATA = [
+            { id: 'oc-pacific-w', name: 'Büyük (Pasifik) Okyanusu', category: 'Okyanus', lat: 5, lon: 165, region: 'Asya/Okyanusya ile Amerika Arası', desc: 'Dünyanın en büyük ve en derin okyanusudur. Mariana Çukuru bu okyanusta yer alır ve çevresi Ateş Çemberi deprem kuşağıdır.' },
+            { id: 'oc-pacific-e', name: 'Büyük (Pasifik) Okyanusu', category: 'Okyanus', lat: -10, lon: -130, region: 'Amerika Kıtalarının Batısı', desc: 'Yerkürenin yaklaşık üçte birini kaplar; tüm karaların toplam yüzölçümünden daha geniştir.' },
+            { id: 'oc-atlantic', name: 'Atlas (Atlantik) Okyanusu', category: 'Okyanus', lat: 22, lon: -38, region: 'Amerika ile Avrupa/Afrika Arası', desc: 'Dünyanın ikinci büyük okyanusudur. S harfi biçiminde uzanır ve üzerinde yoğun deniz/hava ulaşım hatları bulunur.' },
+            { id: 'oc-indian', name: 'Hint Okyanusu', category: 'Okyanus', lat: -18, lon: 78, region: 'Afrika, Asya ve Avustralya Arası', desc: 'Büyük bölümü Güney Yarımküre’de yer alan, Muson rüzgarlarının iklim ve deniz ticaretini şekillendirdiği sıcak okyanustur.' }
+        ];
+
+        // Önemli Ülkeler (57 Seçili Ülke & Bölge)
+        const IMPORTANT_COUNTRIES = [
+            { iso: 840, name: 'ABD', region: 'Kuzey Amerika', lat: 39.8, lon: -98.5, desc: 'Kuzey Amerika’nın orta kuşağında yer alır; doğuda Atlas, batıda Büyük Okyanus’a kıyısı vardır.' },
+            { iso: 124, name: 'Kanada', region: 'Kuzey Amerika', lat: 56.1, lon: -106.3, desc: 'Kuzey Amerika’nın en kuzeyinde yer alan, göller bakımından dünyanın en zengin ve yüzölçümü bakımından ikinci büyük ülkesidir.' },
+            { iso: 484, name: 'Meksika', region: 'Kuzey Amerika', lat: 23.6, lon: -102.5, desc: 'Kuzey Amerika’nın güneyinde yer alır; Meksika Körfezi ve Büyük Okyanus arasında uzanır.' },
+            { iso: 604, name: 'Peru', region: 'Güney Amerika', lat: -9.2, lon: -75.0, desc: 'Güney Amerika’nın batısında Büyük Okyanus kıyısında yer alır; And Dağları ve İnka uygarlığı ile tanınır.' },
+            { iso: 170, name: 'Kolombiya', region: 'Güney Amerika', lat: 4.5, lon: -74.2, desc: 'Güney Amerika’nın kuzeybatısında hem Büyük Okyanus’a hem de Karayip Denizi’ne kıyısı olan tek ülkedir.' },
+            { iso: 862, name: 'Venezuela', region: 'Güney Amerika', lat: 6.4, lon: -66.5, desc: 'Güney Amerika’nın kuzeyinde yer alır; zengin petrol rezervleri ve dünyanın en yüksek şelalesi Angel Şelalesi buradadır.' },
+            { iso: 76, name: 'Brezilya', region: 'Güney Amerika', lat: -10.5, lon: -52.0, desc: 'Güney Amerika’nın en büyük ülkesidir; Ekvator ve Oğlak Dönencesi topraklarından geçer.' },
+            { iso: 68, name: 'Bolivya', region: 'Güney Amerika', lat: -16.2, lon: -63.5, desc: 'Güney Amerika’nın iç kesiminde yer alan, denize kıyısı olmayan (kara devleti) yüksek platolu bir ülkedir.' },
+            { iso: 32, name: 'Arjantin', region: 'Güney Amerika', lat: -35.4, lon: -64.2, desc: 'Güney Amerika’nın güneyinde And Dağları ile Atlas Okyanusu arasında uzanır; Pampa ovaları ve Patagonya’yı kapsar.' },
+            { iso: 152, name: 'Şili', region: 'Güney Amerika', lat: -33.5, lon: -70.6, desc: 'And Dağları ile Büyük Okyanus arasında kuzey-güney yönünde ince uzun uzanan ülkedir; kuzeyinde Atacama Çölü bulunur.' },
+            { iso: 304, name: 'Grönland', region: 'Kuzey Amerika (Arktik)', lat: 71.7, lon: -42.6, desc: 'Danimarka’ya bağlı özerk bölge olan dünyanın en büyük adasıdır; büyük kısmı buzullarla kaplıdır.' },
+            { iso: 826, name: 'Birleşik Krallık', aliases: ['İngiltere', 'İskoçya', 'Galler', 'Kuzey İrlanda'], region: 'Batı Avrupa', lat: 54.0, lon: -2.5, desc: 'Egemen devlet olarak İngiltere, İskoçya, Galler ve Kuzey İrlanda’dan oluşur. Başlangıç Meridyeni (Greenwich) İngiltere üzerinden geçer.' },
+            { iso: 578, name: 'Norveç', region: 'Kuzey Avrupa (İskandinavya)', lat: 61.5, lon: 8.5, desc: 'İskandinav Yarımadası’nın batısında fiyort kıyı tipi ve zengin petrol/doğalgaz kaynaklarıyla öne çıkar.' },
+            { iso: 752, name: 'İsveç', region: 'Kuzey Avrupa (İskandinavya)', lat: 62.0, lon: 15.0, desc: 'İskandinav Yarımadası’nın doğusunda, Baltık Denizi kıyısında yer alan Kuzey Avrupa ülkesidir.' },
+            { iso: 246, name: 'Finlandiya', region: 'Kuzey Avrupa', lat: 64.0, lon: 26.0, desc: 'Binlerce buzul gölüne sahip olduğu için "Göller Ülkesi" olarak bilinen Kuzey Avrupa ülkesidir.' },
+            { iso: 804, name: 'Ukrayna', region: 'Doğu Avrupa', lat: 49.0, lon: 31.5, desc: 'Doğu Avrupa’da Karadeniz’in kuzey kıyısında yer alır; verimli Çernezyom (kara toprak) alanlarıyla ünlüdür.' },
+            { iso: 276, name: 'Almanya', region: 'Orta Avrupa', lat: 51.1, lon: 10.4, desc: 'Orta Avrupa’nın en kalabalık ve sanayileşmiş ülkesidir; kuzeyde Kuzey Denizi ve Baltık Denizi’ne kıyısı vardır.' },
+            { iso: 250, name: 'Fransa', region: 'Batı Avrupa', lat: 46.6, lon: 2.2, desc: 'Hem Atlas Okyanusu’na hem de Akdeniz’e kıyısı bulunan Batı Avrupa ülkesidir.' },
+            { iso: 724, name: 'İspanya', region: 'Güneybatı Avrupa (İber)', lat: 40.4, lon: -3.7, desc: 'İber Yarımadası’nın büyük bölümünü kaplar; Cebelitarık Boğazı ile Afrika kıtasına çok yaklaşır.' },
+            { iso: 620, name: 'Portekiz', region: 'Güneybatı Avrupa (İber)', lat: 39.5, lon: -8.0, desc: 'İber Yarımadası’nın batısında, tamamen Atlas Okyanusu kıyısında yer alan Avrupa ülkesidir.' },
+            { iso: 380, name: 'İtalya', region: 'Güney Avrupa', lat: 42.8, lon: 12.5, desc: 'Akdeniz’in ortasına çizme şeklinde uzanan yarımada ülkesidir; kuzeyinde Alp Dağları yer alır.' },
+            { iso: 792, name: 'Türkiye', region: 'Anadolu & Trakya', lat: 39.0, lon: 35.2, desc: 'Asya ve Avrupa kıtalarını birleştiren stratejik yarımada ülkesidir; İstanbul ve Çanakkale boğazlarına sahiptir.' },
+            { iso: 504, name: 'Fas', region: 'Kuzey Afrika', lat: 31.8, lon: -7.0, desc: 'Afrika’nın kuzeybatısında hem Atlas Okyanusu’na hem Akdeniz’e kıyısı olan ülkedir; Atlas Dağları buradadır.' },
+            { iso: 12, name: 'Cezayir', region: 'Kuzey Afrika', lat: 28.0, lon: 2.6, desc: 'Afrika kıtasının yüzölçümü en büyük ülkesidir; güneyinin tamamına yakını Sahra Çölü ile kaplıdır.' },
+            { iso: 434, name: 'Libya', region: 'Kuzey Afrika', lat: 27.0, lon: 17.2, desc: 'Kuzey Afrika’da Akdeniz kıyısında yer alır; topraklarının %90’ından fazlası çöldür.' },
+            { iso: 788, name: 'Tunus', region: 'Kuzey Afrika', lat: 34.0, lon: 9.5, desc: 'Afrika kıtasının en kuzey ucunu barındıran, Akdeniz ikliminin hakim olduğu Kuzey Afrika ülkesidir.' },
+            { iso: 818, name: 'Mısır', region: 'Kuzeydoğu Afrika', lat: 26.8, lon: 30.8, desc: 'Nil Nehri’nin hayat verdiği ülkedir; Süveyş Kanalı ile Akdeniz ve Kızıldeniz’i birbirine bağlar.' },
+            { iso: 729, name: 'Sudan', region: 'Kuzeydoğu Afrika', lat: 15.5, lon: 30.2, desc: 'Mısır’ın güneyinde, Kızıldeniz kıyısında yer alır; Mavi ve Beyaz Nil burada birleşir.' },
+            { iso: 231, name: 'Etiyopya', region: 'Doğu Afrika (Afrika Boynuzu)', lat: 9.0, lon: 39.5, desc: 'Doğu Afrika’nın yüksek platolarında yer alan, denize kıyısı olmayan kalabalık bir ülkedir.' },
+            { iso: 466, name: 'Mali', region: 'Batı Afrika', lat: 17.5, lon: -3.5, desc: 'Batı Afrika’da Sahra Çölü ile Sahel kuşağı arasında yer alan, denize kıyısı olmayan ülkedir.' },
+            { iso: 404, name: 'Kenya', region: 'Doğu Afrika', lat: 0.2, lon: 37.9, desc: 'Ekvator çizgisinin geçtiği Doğu Afrika ülkesidir; Hint Okyanusu kıyısı ve Büyük Rift Vadisi buradadır.' },
+            { iso: 710, name: 'Güney Afrika Cumhuriyeti', region: 'Güney Afrika', lat: -29.0, lon: 24.5, desc: 'Afrika kıtasının en güney ucunda (Ümit Burnu) yer alır; Atlas ve Hint okyanuslarının buluşma noktasındadır.' },
+            { iso: 148, name: 'Çad', region: 'Orta Afrika', lat: 15.4, lon: 18.7, desc: 'Orta Afrika’nın kuzeyinde yer alan, denize kıyısı bulunmayan ve kuzeyi Sahra Çölü’ne uzanan ülkedir.' },
+            { iso: 356, name: 'Hindistan', region: 'Güney Asya', lat: 22.5, lon: 79.0, desc: 'Güney Asya yarımadasında yer alır; kuzeyinde Himalayalar, güneyinde Hint Okyanusu ve Muson iklimi hakimdir.' },
+            { iso: 643, name: 'Rusya', region: 'Kuzey Avrasya', lat: 61.5, lon: 95.0, desc: 'Dünyanın yüzölçümü en büyük ülkesidir; hem Doğu Avrupa hem de Kuzey Asya (Sibirya) topraklarına yayılır.' },
+            { iso: 398, name: 'Kazakistan', region: 'Orta Asya', lat: 48.0, lon: 67.0, desc: 'Orta Asya’nın en geniş ülkesi ve dünyanın denize kıyısı olmayan en büyük ülkesidir; batısında Hazar Denizi vardır.' },
+            { iso: 156, name: 'Çin', region: 'Doğu Asya', lat: 35.8, lon: 104.1, desc: 'Doğu Asya’nın en büyük ülkesidir; Tibet Platosu, Gobi/Taklamakan çölleri ve verimli muson ovalarını barındırır.' },
+            { iso: 496, name: 'Moğolistan', region: 'Orta / Doğu Asya', lat: 46.8, lon: 103.8, desc: 'Rusya ile Çin arasında yer alan, denize kıyısı olmayan yüksek bozkır ve çöl (Gobi) ülkesidir.' },
+            { iso: 586, name: 'Pakistan', region: 'Güney Asya', lat: 30.3, lon: 69.3, desc: 'İndus Nehri havzasında yer alır; güneyde Umman Denizi’ne (Hint Okyanusu) kıyısı vardır.' },
+            { iso: 4, name: 'Afganistan', region: 'Orta / Güney Asya', lat: 33.9, lon: 66.0, desc: 'Hindukuş Dağları’nın hakim olduğu, denize kıyısı bulunmayan dağlık bir Asya ülkesidir.' },
+            { iso: 760, name: 'Suriye', region: 'Orta Doğu (Batı Asya)', lat: 35.0, lon: 38.5, desc: 'Türkiye’nin güney komşusudur; batıda Akdeniz kıyısı, doğuda ise Fırat Nehri havzası yer alır.' },
+            { iso: 275, name: 'Filistin', region: 'Orta Doğu (Doğu Akdeniz)', lat: 31.9, lon: 35.2, desc: 'Doğu Akdeniz kıyısı ile Şeria (Ürdün) Nehri ve Lut Gölü arasında yer alan tarihi bölgedir.' },
+            { iso: 682, name: 'Suudi Arabistan', region: 'Orta Doğu (Arap Yarımadası)', lat: 24.0, lon: 45.0, desc: 'Arap Yarımadası’nın büyük bölümünü kaplar; Kızıldeniz ve Basra Körfezi’ne kıyısı olan geniş çöl ülkesidir.' },
+            { iso: 887, name: 'Yemen', region: 'Orta Doğu (Güney Arabistan)', lat: 15.5, lon: 47.5, desc: 'Arap Yarımadası’nın güneybatısında, Kızıldeniz ile Hint Okyanusu’nu bağlayan Babülmendep Boğazı kıyısındadır.' },
+            { iso: 512, name: 'Umman', region: 'Orta Doğu (Güneydoğu Arabistan)', lat: 21.0, lon: 56.5, desc: 'Arap Yarımadası’nın güneydoğusunda yer alır; Hürmüz Boğazı’nın güney kıyısını kontrol eder.' },
+            { iso: 368, name: 'Irak', region: 'Orta Doğu (Mezopotamya)', lat: 33.2, lon: 43.7, desc: 'Fırat ve Dicle nehirlerinin suladığı Mezopotamya ovasında yer alır; güneyde Basra Körfezi’ne açılır.' },
+            { iso: 364, name: 'İran', region: 'Orta Doğu / Batı Asya', lat: 32.4, lon: 53.6, desc: 'Hazar Denizi ile Basra Körfezi arasında yer alan yüksek platolu ve dağlık ülkedir.' },
+            { iso: 795, name: 'Türkmenistan', region: 'Orta Asya', lat: 39.0, lon: 59.5, desc: 'Hazar Denizi’nin doğusunda yer alır; topraklarının büyük kısmı Karakum Çölü ile kaplıdır.' },
+            { iso: 704, name: 'Vietnam', region: 'Güneydoğu Asya', lat: 15.8, lon: 107.8, desc: 'Çinhindi Yarımadası’nın doğusunda Güney Çin Denizi boyunca uzanan muson ülkesidir.' },
+            { iso: 764, name: 'Tayland', region: 'Güneydoğu Asya', lat: 15.5, lon: 101.0, desc: 'Güneydoğu Asya’nın merkezinde yer alır; pirinç üretimi ve tropikal muson iklimiyle tanınır.' },
+            { iso: 360, name: 'Endonezya', region: 'Güneydoğu Asya', lat: -2.5, lon: 118.0, desc: '17 binden fazla adadan oluşan dünyanın en büyük takımada ülkesidir; Ekvator üzerinde yer alır ve volkanik açıdan aktiftir.' },
+            { iso: 458, name: 'Malezya', region: 'Güneydoğu Asya', lat: 4.2, lon: 102.2, desc: 'Malay Yarımadası ve Borneo Adası’nın kuzeyinde yer alan, Malakka Boğazı’na kıyısı olan ekvatoral ülkedir.' },
+            { iso: 598, name: 'Papua Yeni Gine', region: 'Okyanusya (Melanezya)', lat: -6.3, lon: 144.0, desc: 'Avustralya’nın kuzeyinde Yeni Gine adasının doğu yarısını kaplayan dağlık ve tropikal ada ülkesidir.' },
+            { iso: 36, name: 'Avustralya', region: 'Okyanusya', lat: -25.2, lon: 133.7, desc: 'Kendi başına bir kıta kaplayan tek ülkedir; iç ve batı kesimleri geniş çöllerle kaplıdır.' },
+            { iso: 392, name: 'Japonya', region: 'Doğu Asya', lat: 36.2, lon: 138.2, desc: 'Büyük Okyanus’ta 4 büyük ana ada ve binlerce küçük adadan oluşan, deprem ve volkan kuşağındaki ülkedir.' },
+            { iso: 410, name: 'Güney Kore', region: 'Doğu Asya', lat: 36.5, lon: 127.8, desc: 'Kore Yarımadası’nın güneyinde, Sarı Deniz ile Japon Denizi arasında yer alan gelişmiş Doğu Asya ülkesidir.' },
+            { iso: 608, name: 'Filipinler', region: 'Güneydoğu Asya', lat: 12.8, lon: 122.0, desc: 'Büyük Okyanus’un batısında 7 binden fazla adadan oluşan ve Pasifik Ateş Çemberi’nde yer alan takımada ülkesidir.' },
+            { iso: 352, name: 'İzlanda', region: 'Kuzey Avrupa (Kuzey Atlantik)', lat: 64.9, lon: -18.5, desc: 'Kuzey Atlas Okyanusu’nda Kuzey Kutup Dairesi’nin hemen güneyinde yer alan, gayzerleri ve aktif volkanlarıyla ünlü ada ülkesidir.' }
+        ];
+
+        // Dünya Çölleri (9. Sınıf Coğrafya Müfredatındaki 12 Temel Çöl)
+        const DESERTS_DATA = [
+            { id: 'des-sahara', name: 'Sahra Çölü', category: 'Çöl', lat: 23.5, lon: 11.0, region: 'Kuzey Afrika', desc: 'Dünyanın en büyük sıcak çölüdür (yaklaşık 9 milyon km²). Dinamik yüksek basınç kuşağında yer alır ve Atlas Okyanusu’ndan Kızıldeniz’e uzanır.' },
+            { id: 'des-arabian', name: 'Arabistan Çölü', category: 'Çöl', lat: 21.5, lon: 48.0, region: 'Orta Doğu (Arap Yarımadası)', desc: 'Yengeç Dönencesi çevresindeki dinamik yüksek basınç etkisiyle oluşmuş, Arap Yarımadası’nın büyük bölümünü kaplayan geniş sıcak çöldür.' },
+            { id: 'des-gobi', name: 'Gobi Çölü', category: 'Çöl', lat: 42.5, lon: 103.5, region: 'Orta Asya (Çin & Moğolistan)', desc: 'Denize uzaklık (karasallık) ve çevresindeki yüksek dağların nemli hava kütlelerini engellemesi sonucu oluşmuş orta kuşak çölüdür.' },
+            { id: 'des-taklamakan', name: 'Taklamakan Çölü', category: 'Çöl', lat: 38.8, lon: 82.5, region: 'Orta Asya (Çin - Tarım Havzası)', desc: 'Yüksek dağlarla çevrili Tarım Havzası’nda yer alan, şiddetli karasallık nedeniyle oluşmuş dünyanın en büyük kumul çöllerinden biridir.' },
+            { id: 'des-kyzylkum', name: 'Kızılkum Çölü', category: 'Çöl', lat: 42.2, lon: 63.5, region: 'Orta Asya (Özbekistan & Kazakistan)', desc: 'Seyhun (Sirderya) ve Ceyhun (Amuderya) nehirleri arasında yer alan, deniz etkisine kapalı karasal Orta Asya çölüdür.' },
+            { id: 'des-karakum', name: 'Karakum Çölü', category: 'Çöl', lat: 40.0, lon: 58.5, region: 'Orta Asya (Türkmenistan)', desc: 'Hazar Denizi’nin doğusunda Türkmenistan yüzölçümünün yaklaşık %70’ini kaplayan kurak Orta Asya çölüdür.' },
+            { id: 'des-thar', name: 'Tar (Thar) Çölü', category: 'Çöl', lat: 27.0, lon: 71.5, region: 'Güney Asya (Hindistan & Pakistan)', desc: 'Hindistan’ın kuzeybatısı ile Pakistan’ın güneydoğusu arasında yer alan, dünyanın en yoğun nüfuslu sıcak çöl bölgesidir.' },
+            { id: 'des-kalahari', name: 'Kalahari Çölü', category: 'Çöl', lat: -23.5, lon: 21.5, region: 'Güney Afrika', desc: 'Oğlak Dönencesi çevresindeki dinamik yüksek basınç etkisiyle oluşmuş, Güney Afrika iç kesimlerindeki geniş çöl alanıdır.' },
+            { id: 'des-namib', name: 'Namib Çölü', category: 'Çöl', lat: -24.5, lon: 15.0, region: 'Güneybatı Afrika (Namibya)', desc: 'Soğuk Benguela okyanus akıntısının kıyıda buharlaşma ve yağışı engellemesiyle oluşmuş dünyanın en eski kıyı çölüdür.' },
+            { id: 'des-atacama', name: 'Atacama Çölü', category: 'Çöl', lat: -23.8, lon: -69.2, region: 'Güney Amerika (Kuzey Şili)', desc: 'And Dağları’nın yağmur gölgesinde kalması ve soğuk Peru (Humboldt) akıntısı nedeniyle dünyanın en kurak sıcak çölüdür.' },
+            { id: 'des-arizona', name: 'Arizona (Sonora) Çölü', category: 'Çöl', lat: 32.5, lon: -112.0, region: 'Kuzey Amerika (ABD & Meksika)', desc: 'Kuzey Amerika’nın güneybatısında Yengeç Dönencesi çevresindeki yüksek basınç ve karasallık etkisiyle oluşmuş sıcak çöldür.' },
+            { id: 'des-great-victoria', name: 'Büyük Viktorya Çölü', category: 'Çöl', lat: -29.0, lon: 129.0, region: 'Avustralya', desc: 'Oğlak Dönencesi üzerindeki dinamik yüksek basınç etkisiyle Avustralya’nın iç ve batı kesimlerinde yer alan en büyük çöldür.' }
+        ];
+
+        // Türkiye'nin 81 İli (Plaka Sırasına Göre Eksiksiz Merkez Koordinat ve Bölge Bilgisi)
+        const TURKEY_PROVINCES = [
+            { plate: 1, name: 'Adana', region: 'Akdeniz Bölgesi', lat: 37.00, lon: 35.32, desc: 'Çukurova’nın merkezinde yer alan, Seyhan ve Ceyhan nehirlerinin suladığı önemli tarım ve sanayi kentidir.' },
+            { plate: 2, name: 'Adıyaman', region: 'Güneydoğu Anadolu Bölgesi', lat: 37.76, lon: 38.27, desc: 'Nemrut Dağı heykelleri ve Atatürk Barajı kıyısıyla öne çıkan Güneydoğu Anadolu ilidir.' },
+            { plate: 3, name: 'Afyonkarahisar', region: 'Ege Bölgesi', lat: 38.75, lon: 30.54, desc: 'İç Batı Anadolu bölümünde yer alan, karayolu kavşak noktası ve termal kaynaklarıyla bilinen ildir.' },
+            { plate: 4, name: 'Ağrı', region: 'Doğu Anadolu Bölgesi', lat: 39.72, lon: 43.05, desc: 'Türkiye’nin en yüksek dağı olan Ağrı Dağı’na (5.137 m) ve İshak Paşa Sarayı’na ev sahipliği yapar.' },
+            { plate: 5, name: 'Amasya', region: 'Karadeniz Bölgesi', lat: 40.65, lon: 35.83, desc: 'Orta Karadeniz’in iç kesiminde Yeşilırmak vadisinde kurulmuş tarihi şehzadeler kentidir.' },
+            { plate: 6, name: 'Ankara', region: 'İç Anadolu Bölgesi', lat: 39.93, lon: 32.85, desc: 'Türkiye Cumhuriyeti’nin başkenti ve İç Anadolu’nun yönetim, eğitim ve ulaşım merkezidir.' },
+            { plate: 7, name: 'Antalya', region: 'Akdeniz Bölgesi', lat: 36.89, lon: 30.71, desc: 'Toros Dağları ile Akdeniz arasında uzanan, Türkiye’nin en önemli kıyı turizmi ve seracılık merkezidir.' },
+            { plate: 8, name: 'Artvin', region: 'Karadeniz Bölgesi', lat: 41.18, lon: 41.82, desc: 'Doğu Karadeniz’in en doğusunda, Çoruh Nehri vadisi ve yüksek dağlarıyla bilinen yağışlı ildir.' },
+            { plate: 9, name: 'Aydın', region: 'Ege Bölgesi', lat: 37.84, lon: 27.84, desc: 'Büyük Menderes Ovası’nda yer alan, incir ve zeytin üretimi ile antik kentleriyle ünlü Ege ilidir.' },
+            { plate: 10, name: 'Balıkesir', region: 'Marmara Bölgesi', lat: 39.65, lon: 27.88, desc: 'Hem Marmara Denizi’ne hem de Ege Denizi’ne kıyısı bulunan önemli tarım ve hayvancılık ilidir.' },
+            { plate: 11, name: 'Bilecik', region: 'Marmara Bölgesi', lat: 40.14, lon: 29.98, desc: 'Marmara, Karadeniz, İç Anadolu ve Ege bölgelerinin kesişiminde yer alan Osmanlı’nın kuruluş toprağıdır.' },
+            { plate: 12, name: 'Bingöl', region: 'Doğu Anadolu Bölgesi', lat: 38.88, lon: 40.49, desc: 'Yukarı Fırat bölümünde yer alan, yüksek dağlık yapısı ve buzul gölleriyle bilinen Doğu Anadolu ilidir.' },
+            { plate: 13, name: 'Bitlis', region: 'Doğu Anadolu Bölgesi', lat: 38.40, lon: 42.11, desc: 'Van Gölü’nün batı kıyısında ve Nemrut Kalderası’nın yanında yer alan tarihi Doğu Anadolu ilidir.' },
+            { plate: 14, name: 'Bolu', region: 'Karadeniz Bölgesi', lat: 40.73, lon: 31.61, desc: 'Batı Karadeniz’de yer alan, Abant ve Yedigöller gibi doğa alanları ile İstanbul-Ankara geçiş güzergahındaki ildir.' },
+            { plate: 15, name: 'Burdur', region: 'Akdeniz Bölgesi', lat: 37.72, lon: 30.29, desc: 'Göller Yöresi’nde yer alan; Burdur Gölü ve Salda Gölü ile tanınan Akdeniz Bölgesi ilidir.' },
+            { plate: 16, name: 'Bursa', region: 'Marmara Bölgesi', lat: 40.18, lon: 29.06, desc: 'Uludağ eteklerinde kurulu, otomotiv ve tekstil sanayisi gelişmiş Türkiye’nin dördüncü büyük kentidir.' },
+            { plate: 17, name: 'Çanakkale', region: 'Marmara Bölgesi', lat: 40.15, lon: 26.41, desc: 'Asya ve Avrupa kıtalarında toprağı bulunan, Çanakkale Boğazı ile stratejik öneme sahip ildir.' },
+            { plate: 18, name: 'Çankırı', region: 'İç Anadolu Bölgesi', lat: 40.60, lon: 33.61, desc: 'İç Anadolu’nun kuzeyinde yer alan, zengin kaya tuzu yataklarıyla bilinen ildir.' },
+            { plate: 19, name: 'Çorum', region: 'Karadeniz Bölgesi', lat: 40.55, lon: 34.95, desc: 'Orta Karadeniz’in iç kesiminde yer alan, Hitit başkenti Hattuşa’yı barındıran tarihi ildir.' },
+            { plate: 20, name: 'Denizli', region: 'Ege Bölgesi', lat: 37.77, lon: 29.09, desc: 'Pamukkale travertenleri ve gelişmiş tekstil ihracatıyla öne çıkan İç Batı Anadolu ilidir.' },
+            { plate: 21, name: 'Diyarbakır', region: 'Güneydoğu Anadolu Bölgesi', lat: 37.91, lon: 40.22, desc: 'Dicle Nehri kıyısında yer alan, tarihi surları ve Hevsel Bahçeleri ile tanınan Güneydoğu merkezidir.' },
+            { plate: 22, name: 'Edirne', region: 'Marmara Bölgesi', lat: 41.67, lon: 26.55, desc: 'Trakya’da Yunanistan ve Bulgaristan sınırında yer alan, Meriç Nehri kıyısındaki sınır kentidir.' },
+            { plate: 23, name: 'Elazığ', region: 'Doğu Anadolu Bölgesi', lat: 38.67, lon: 39.22, desc: 'Keban Barajı ve Hazar Gölü ile çevrili, maden çeşitliliği bakımından zengin Doğu Anadolu ilidir.' },
+            { plate: 24, name: 'Erzincan', region: 'Doğu Anadolu Bölgesi', lat: 39.75, lon: 39.49, desc: 'Kuzey Anadolu Fay Hattı üzerindeki verimli ovada kurulu, Karasu Nehri kıyısındaki Doğu Anadolu ilidir.' },
+            { plate: 25, name: 'Erzurum', region: 'Doğu Anadolu Bölgesi', lat: 39.90, lon: 41.27, desc: 'Yüksek rakımlı platosu, Palandöken kış turizmi ve sert karasal iklimiyle bilinen Doğu Anadolu merkezidir.' },
+            { plate: 26, name: 'Eskişehir', region: 'İç Anadolu Bölgesi', lat: 39.77, lon: 30.52, desc: 'Porsuk Çayı çevresinde gelişmiş, demiryolu kavşağı ve üniversiteleriyle tanınan İç Anadolu kentidir.' },
+            { plate: 27, name: 'Gaziantep', region: 'Güneydoğu Anadolu Bölgesi', lat: 37.06, lon: 37.38, desc: 'Güneydoğu Anadolu’nun en gelişmiş sanayi, ticaret ve gastronomi merkezidir.' },
+            { plate: 28, name: 'Giresun', region: 'Karadeniz Bölgesi', lat: 40.91, lon: 38.39, desc: 'Doğu Karadeniz kıyısında yer alan, kaliteli fındık üretimi ve yaylalarıyla ünlü ildir.' },
+            { plate: 29, name: 'Gümüşhane', region: 'Karadeniz Bölgesi', lat: 40.46, lon: 39.48, desc: 'Doğu Karadeniz’in iç kesiminde Harşit Çayı vadisinde yer alan dağlık ildir.' },
+            { plate: 30, name: 'Hakkari', region: 'Doğu Anadolu Bölgesi', lat: 37.57, lon: 43.74, desc: 'Türkiye’nin en güneydoğu ucunda yer alan, Cilo Dağları ve buzullarıyla en engebeli ilidir.' },
+            { plate: 31, name: 'Hatay', region: 'Akdeniz Bölgesi', lat: 36.20, lon: 36.16, desc: 'Türkiye’nin en güney bölgelerinden biri olan; Amik Ovası ve İskenderun Körfezi kıyısındaki Akdeniz ilidir.' },
+            { plate: 32, name: 'Isparta', region: 'Akdeniz Bölgesi', lat: 37.76, lon: 30.55, desc: 'Göller Yöresi’nde Eğirdir Gölü kıyısında yer alan, gül ve elma üretimiyle ünlü ildir.' },
+            { plate: 33, name: 'Mersin', region: 'Akdeniz Bölgesi', lat: 36.80, lon: 34.63, desc: 'Doğu Akdeniz’in en büyük limanlarından birine sahip, narenciye ve muz üretimiyle öne çıkan ildir.' },
+            { plate: 34, name: 'İstanbul', region: 'Marmara Bölgesi', lat: 41.01, lon: 28.97, desc: 'Asya ve Avrupa kıtalarını birleştiren, İstanbul Boğazı çevresinde kurulu Türkiye’nin en kalabalık kentidir.' },
+            { plate: 35, name: 'İzmir', region: 'Ege Bölgesi', lat: 38.42, lon: 27.14, desc: 'Ege Bölgesi’nin en büyük kenti ve Türkiye’nin en önemli ihracat limanlarından biridir.' },
+            { plate: 36, name: 'Kars', region: 'Doğu Anadolu Bölgesi', lat: 40.60, lon: 43.09, desc: 'Kuzeydoğu Anadolu’da Çıldır Gölü ve Ani Harabeleri ile tanınan yüksek platolu sınır ilidir.' },
+            { plate: 37, name: 'Kastamonu', region: 'Karadeniz Bölgesi', lat: 41.38, lon: 33.78, desc: 'Batı Karadeniz’de geniş kıyı şeridi ve Ilgaz Dağları ormanlarıyla öne çıkan ildir.' },
+            { plate: 38, name: 'Kayseri', region: 'İç Anadolu Bölgesi', lat: 38.73, lon: 35.48, desc: 'Erciyes Dağı eteklerinde kurulu, İç Anadolu’nun köklü ticaret ve sanayi merkezidir.' },
+            { plate: 39, name: 'Kırklareli', region: 'Marmara Bölgesi', lat: 41.73, lon: 27.22, desc: 'Trakya’da Yıldız (Istranca) Dağları ve İğneada longoz ormanlarıyla tanınan Karadeniz kıyılı ildir.' },
+            { plate: 40, name: 'Kırşehir', region: 'İç Anadolu Bölgesi', lat: 39.14, lon: 34.16, desc: 'Orta Kızılırmak bölümünde yer alan, Ahilik kültürü ve Seyfe Gölü ile bilinen İç Anadolu ilidir.' },
+            { plate: 41, name: 'Kocaeli', region: 'Marmara Bölgesi', lat: 40.76, lon: 29.94, desc: 'İzmit Körfezi çevresinde yer alan, Türkiye’nin en yoğun sanayi ve geçiş güzergahı illerindendir.' },
+            { plate: 42, name: 'Konya', region: 'İç Anadolu Bölgesi', lat: 37.87, lon: 32.48, desc: 'Türkiye’nin yüzölçümü en büyük ilidir; geniş tahıl ovaları ve Tuz Gölü kıyısıyla bilinir.' },
+            { plate: 43, name: 'Kütahya', region: 'Ege Bölgesi', lat: 39.42, lon: 29.98, desc: 'İç Batı Anadolu’da yer alan, çini sanatı ve zengin linyit/bor yataklarıyla öne çıkan ildir.' },
+            { plate: 44, name: 'Malatya', region: 'Doğu Anadolu Bölgesi', lat: 38.35, lon: 38.31, desc: 'Yukarı Fırat bölümünde yer alan, dünya kayısı üretiminin merkezindeki Doğu Anadolu ilidir.' },
+            { plate: 45, name: 'Manisa', region: 'Ege Bölgesi', lat: 38.61, lon: 27.42, desc: 'Gediz Ovası’nda yer alan, çekirdeksiz üzüm üretimi ve sanayisiyle gelişmiş Ege ilidir.' },
+            { plate: 46, name: 'Kahramanmaraş', region: 'Akdeniz Bölgesi', lat: 37.58, lon: 36.93, desc: 'Akdeniz, Doğu Anadolu ve Güneydoğu Anadolu bölgelerinin geçiş kuşağında yer alan ildir.' },
+            { plate: 47, name: 'Mardin', region: 'Güneydoğu Anadolu Bölgesi', lat: 37.31, lon: 40.73, desc: 'Mezopotamya ovasına bakan taş mimarisi ve kültürel zenginliğiyle tanınan Güneydoğu ilidir.' },
+            { plate: 48, name: 'Muğla', region: 'Ege Bölgesi', lat: 37.21, lon: 28.36, desc: 'Türkiye’nin en uzun kıyı şeridine sahip ilidir; Ege ve Akdeniz’in birleştiği koylarıyla ünlüdür.' },
+            { plate: 49, name: 'Muş', region: 'Doğu Anadolu Bölgesi', lat: 38.74, lon: 41.49, desc: 'Geniş Muş Ovası ve Murat Nehri havzasında yer alan Doğu Anadolu ilidir.' },
+            { plate: 50, name: 'Nevşehir', region: 'İç Anadolu Bölgesi', lat: 38.62, lon: 34.71, desc: 'Kapadokya bölgesinin merkezinde yer alan, volkanik tüf kayaçları ve peribacalarıyla dünyaca ünlü ildir.' },
+            { plate: 51, name: 'Niğde', region: 'İç Anadolu Bölgesi', lat: 37.96, lon: 34.68, desc: 'Aladağlar ve Bolkar Dağları eteklerinde yer alan, patates ve elma üretimiyle bilinen İç Anadolu ilidir.' },
+            { plate: 52, name: 'Ordu', region: 'Karadeniz Bölgesi', lat: 40.98, lon: 37.88, desc: 'Orta ve Doğu Karadeniz geçişinde yer alan, Türkiye’nin en fazla fındık üreten kıyı ilidir.' },
+            { plate: 53, name: 'Rize', region: 'Karadeniz Bölgesi', lat: 41.02, lon: 40.52, desc: 'Türkiye’nin en fazla yağış alan ilidir; Kaçkar Dağları ve çay tarımı ile özdeşleşmiştir.' },
+            { plate: 54, name: 'Sakarya', region: 'Marmara Bölgesi', lat: 40.77, lon: 30.40, desc: 'Sakarya Nehri’nin Karadeniz’e döküldüğü verimli ovada ve Sapanca Gölü kıyısında yer alır.' },
+            { plate: 55, name: 'Samsun', region: 'Karadeniz Bölgesi', lat: 41.29, lon: 36.33, desc: 'Kızılırmak (Bafra) ve Yeşilırmak (Çarşamba) deltaları arasında yer alan Karadeniz’in en büyük liman kentidir.' },
+            { plate: 56, name: 'Siirt', region: 'Güneydoğu Anadolu Bölgesi', lat: 37.93, lon: 41.94, desc: 'Botan Çayı vadisi ve engebeli yapısıyla bilinen Güneydoğu Anadolu ilidir.' },
+            { plate: 57, name: 'Sinop', region: 'Karadeniz Bölgesi', lat: 42.02, lon: 35.15, desc: 'Türkiye’nin en kuzey ucunu (İnceburun) barındıran, doğal limanlı Karadeniz yarımada ilidir.' },
+            { plate: 58, name: 'Sivas', region: 'İç Anadolu Bölgesi', lat: 39.75, lon: 37.01, desc: 'Kızılırmak’ın doğduğu topraklarda yer alan, yüzölçümü bakımından Türkiye’nin ikinci büyük ilidir.' },
+            { plate: 59, name: 'Tekirdağ', region: 'Marmara Bölgesi', lat: 40.98, lon: 27.51, desc: 'Marmara Denizi kuzey kıyısında yer alan, ayçiçeği tarımı ve sanayisi gelişmiş Trakya ilidir.' },
+            { plate: 60, name: 'Tokat', region: 'Karadeniz Bölgesi', lat: 40.31, lon: 36.55, desc: 'Orta Karadeniz’in iç kesiminde Kazova ve Niksar ovalarıyla bilinen tarım ilidir.' },
+            { plate: 61, name: 'Trabzon', region: 'Karadeniz Bölgesi', lat: 41.00, lon: 39.72, desc: 'Doğu Karadeniz’in tarihi liman ve ticaret merkezi, Uzungöl ve Sümela Manastırı ile tanınan ilidir.' },
+            { plate: 62, name: 'Tunceli', region: 'Doğu Anadolu Bölgesi', lat: 39.10, lon: 39.54, desc: 'Munzur Dağları ve Munzur Vadisi Milli Parkı ile bilinen, nüfus yoğunluğu en az Doğu Anadolu ilidir.' },
+            { plate: 63, name: 'Şanlıurfa', region: 'Güneydoğu Anadolu Bölgesi', lat: 37.16, lon: 38.79, desc: 'GAP projesiyle sulanan Harran Ovası ve insanlık tarihinin dönüm noktası Göbeklitepe’ye ev sahipliği yapar.' },
+            { plate: 64, name: 'Uşak', region: 'Ege Bölgesi', lat: 38.67, lon: 29.40, desc: 'İç Batı Anadolu bölümünde yer alan, Ulubey Kanyonu ve tekstil/deri sanayisiyle tanınan ildir.' },
+            { plate: 65, name: 'Van', region: 'Doğu Anadolu Bölgesi', lat: 38.50, lon: 43.37, desc: 'Türkiye’nin en büyük gölü olan Van Gölü kıyısında kurulu, Doğu Anadolu’nun doğu sınırındaki büyük kentidir.' },
+            { plate: 66, name: 'Yozgat', region: 'İç Anadolu Bölgesi', lat: 39.82, lon: 34.80, desc: 'Orta Kızılırmak bölümünde Bozok Platosu üzerinde yer alan İç Anadolu ilidir.' },
+            { plate: 67, name: 'Zonguldak', region: 'Karadeniz Bölgesi', lat: 41.45, lon: 31.79, desc: 'Türkiye’nin taş kömürü havzası ve demir-çelik sanayisiyle öne çıkan Batı Karadeniz ilidir.' },
+            { plate: 68, name: 'Aksaray', region: 'İç Anadolu Bölgesi', lat: 38.37, lon: 34.03, desc: 'Hasan Dağı eteklerinde, Tuz Gölü’nün güneydoğusunda ve Ihlara Vadisi’nin yakınında yer alır.' },
+            { plate: 69, name: 'Bayburt', region: 'Karadeniz Bölgesi', lat: 40.25, lon: 40.22, desc: 'Çoruh Nehri kıyısında, Doğu Karadeniz ile Doğu Anadolu geçiş kuşağında yer alan ildir.' },
+            { plate: 70, name: 'Karaman', region: 'İç Anadolu Bölgesi', lat: 37.18, lon: 33.22, desc: 'İç Anadolu’nun güneyinde Toros Dağları kuzey eteklerinde yer alan tarihi ildir.' },
+            { plate: 71, name: 'Kırıkkale', region: 'İç Anadolu Bölgesi', lat: 39.84, lon: 33.51, desc: 'Kızılırmak kıyısında yer alan, savunma sanayisi ve petrol rafinerisiyle gelişmiş İç Anadolu ilidir.' },
+            { plate: 72, name: 'Batman', region: 'Güneydoğu Anadolu Bölgesi', lat: 37.88, lon: 41.13, desc: 'Türkiye’de ilk petrolün çıkarıldığı Raman Dağı ve tarihi Hasankeyf ile bilinen Güneydoğu ilidir.' },
+            { plate: 73, name: 'Şırnak', region: 'Güneydoğu Anadolu Bölgesi', lat: 37.52, lon: 42.45, desc: 'Cudi ve Gabar dağları çevresinde, Irak ve Suriye sınırlarının kesişiminde yer alan ildir.' },
+            { plate: 74, name: 'Bartın', region: 'Karadeniz Bölgesi', lat: 41.63, lon: 32.33, desc: 'Batı Karadeniz kıyısında Amasra yarımadası ve Türkiye’nin üzerinde ulaşım yapılabilen tek akarsuyu Bartın Çayı ile bilinir.' },
+            { plate: 75, name: 'Ardahan', region: 'Doğu Anadolu Bölgesi', lat: 41.11, lon: 42.70, desc: 'Kuzeydoğu Anadolu’da Gürcistan sınırında, yüksek yaylaları ve Kura Nehri başlangıcıyla tanınan ildir.' },
+            { plate: 76, name: 'Iğdır', region: 'Doğu Anadolu Bölgesi', lat: 39.92, lon: 44.04, desc: 'Ağrı Dağı kuzeyindeki mikroklima ovası sayesinde Doğu Anadolu’da pamuk ve kayısı yetişebilen sınır ilidir.' },
+            { plate: 77, name: 'Yalova', region: 'Marmara Bölgesi', lat: 40.65, lon: 29.27, desc: 'Marmara Denizi güneydoğu kıyısında yer alan, Türkiye’nin yüzölçümü en küçük ilidir.' },
+            { plate: 78, name: 'Karabük', region: 'Karadeniz Bölgesi', lat: 41.20, lon: 32.62, desc: 'Demir-çelik fabrikaları ve UNESCO Dünya Mirası listesindeki Safranbolu evleriyle ünlü Batı Karadeniz ilidir.' },
+            { plate: 79, name: 'Kilis', region: 'Güneydoğu Anadolu Bölgesi', lat: 36.71, lon: 37.11, desc: 'Suriye sınırında yer alan, zeytincilik ve bağcılıkla bilinen Güneydoğu Anadolu ilidir.' },
+            { plate: 80, name: 'Osmaniye', region: 'Akdeniz Bölgesi', lat: 37.07, lon: 36.24, desc: 'Çukurova’nın doğusunda Amanos Dağları eteklerinde yer alan Akdeniz Bölgesi ilidir.' },
+            { plate: 81, name: 'Düzce', region: 'Karadeniz Bölgesi', lat: 40.84, lon: 31.16, desc: 'Batı Karadeniz’de verimli Düzce Ovası’nda kurulu, İstanbul ve Ankara arasındaki genç ildir.' }
+        ];
+
+        // =========================================================================
+        // 2. UYGULAMA DURUMU (STATE) VE TEMA PALETLERİ
+        // =========================================================================
+        const state = {
+            theme: 'dark', // 'dark' | 'light'
+            activeTab: 'karma',
+            layers: {
+                continents: true,
+                oceans: true,
+                countries: true,
+                deserts: true,
+                provinces: true
+            },
+            showLabels: true,
+            selectedItem: null,
+            currentZoomK: 1,
+            isDraggingOrZooming: false,
+            lastGestureEndTime: 0,
+            quiz: {
+                active: false,
+                category: 'all',
+                deck: [],
+                lastAskedId: null,
+                recentQuestionIds: [],
+                currentTarget: null,
+                wrongTargetId: null,
+                revealedTargetId: null,
+                score: 0,
+                total: 0,
+                answered: false
+            }
+        };
+
+        // Harita Renk Paletleri (Gece & Gündüz Modu)
+        const MAP_THEMES = {
+            dark: {
+                oceanInner: '#0c2d52',
+                oceanOuter: '#051326',
+                graticule: 'rgba(148, 163, 184, 0.12)',
+                equator: 'rgba(56, 189, 248, 0.28)',
+                landDefault: '#1e293b',
+                landStrokeDefault: '#334155',
+                countryImportant: '#0f766e',
+                countryTurkey: '#9f1239',
+                countryImportantStroke: '#34d399',
+                countryLabelFill: '#ecfdf5',
+                countryLabelStroke: '#022c22',
+                oceanBadgeFill: 'rgba(8, 47, 73, 0.88)',
+                oceanBadgeStroke: '#38bdf8',
+                oceanBadgeText: '#7dd3fc',
+                continentBadgeFill: 'rgba(49, 46, 129, 0.90)',
+                continentBadgeStroke: '#818cf8',
+                continentBadgeText: '#e0e7ff',
+                desertHalo: 'rgba(245, 158, 11, 0.28)',
+                desertLabelFill: '#fde68a',
+                desertLabelStroke: '#451a03',
+                provinceFill: '#881337',
+                provinceStroke: '#fda4af',
+                provinceLabelFill: '#fff1f2',
+                provinceLabelStroke: '#4c0519'
+            },
+            light: {
+                oceanInner: '#e0f2fe',
+                oceanOuter: '#bae6fd',
+                graticule: 'rgba(14, 116, 144, 0.14)',
+                equator: 'rgba(2, 132, 199, 0.35)',
+                landDefault: '#e7e5e4',
+                landStrokeDefault: '#a8a29e',
+                countryImportant: '#6ee7b7',
+                countryTurkey: '#fda4af',
+                countryImportantStroke: '#059669',
+                countryLabelFill: '#064e3b',
+                countryLabelStroke: '#ffffff',
+                oceanBadgeFill: 'rgba(255, 255, 255, 0.92)',
+                oceanBadgeStroke: '#0284c7',
+                oceanBadgeText: '#0369a1',
+                continentBadgeFill: 'rgba(238, 242, 255, 0.94)',
+                continentBadgeStroke: '#4f46e5',
+                continentBadgeText: '#312e81',
+                desertHalo: 'rgba(217, 119, 6, 0.25)',
+                desertLabelFill: '#78350f',
+                desertLabelStroke: '#ffffff',
+                provinceFill: '#fecdd3',
+                provinceStroke: '#be123c',
+                provinceLabelFill: '#881337',
+                provinceLabelStroke: '#ffffff'
+            }
+        };
+
+        // Tüm aranabilir ve test edilebilir öğelerin birleşik indeksi
+        const ALL_ITEMS = [
+            ...CONTINENTS_DATA.map(c => ({ ...c, type: 'continent' })),
+            ...OCEANS_DATA.filter(o => o.id !== 'oc-pacific-e').map(o => ({ ...o, type: 'ocean' })),
+            ...IMPORTANT_COUNTRIES.map(c => ({ ...c, id: `country-${c.iso}`, category: 'Önemli Ülke', type: 'country' })),
+            ...DESERTS_DATA.map(d => ({ ...d, type: 'desert' })),
+            ...TURKEY_PROVINCES.map(p => ({ ...p, id: `prov-${p.plate}`, category: `Türkiye İli (${String(p.plate).padStart(2, '0')})`, type: 'province' }))
+        ];
+
+        // =========================================================================
+        // 3. D3 HARİTA KURULUMU, PROJEKSİYON VE ZOOM YAPISI
+        // =========================================================================
+        const mapContainer = document.getElementById('map-container');
+        let width = mapContainer.clientWidth || window.innerWidth;
+        let height = mapContainer.clientHeight || (window.innerHeight - 60);
+
+        const svg = d3.select('#map-container')
+            .append('svg')
+            .attr('viewBox', `0 0 ${width} ${height}`)
+            .attr('preserveAspectRatio', 'xMidYMid slice');
+
+        const defs = svg.append('defs');
+        const oceanGrad = defs.append('radialGradient')
+            .attr('id', 'ocean-gradient')
+            .attr('cx', '50%')
+            .attr('cy', '45%')
+            .attr('r', '75%');
+        oceanGrad.append('stop').attr('id', 'ocean-stop-inner').attr('offset', '0%').attr('stop-color', MAP_THEMES.dark.oceanInner);
+        oceanGrad.append('stop').attr('id', 'ocean-stop-outer').attr('offset', '100%').attr('stop-color', MAP_THEMES.dark.oceanOuter);
+
+        svg.append('rect')
+            .attr('width', '100%')
+            .attr('height', '100%')
+            .attr('fill', 'url(#ocean-gradient)')
+            .on('click', (event) => {
+                if (!isSafeMapTap(event)) return;
+                clearCurrentSelection();
+            });
+
+        const gMain = svg.append('g').attr('id', 'map-main-group');
+        const gGraticule = gMain.append('g').attr('id', 'layer-graticule');
+        const gCountries = gMain.append('g').attr('id', 'layer-countries');
+        const gProvinces = gMain.append('g').attr('id', 'layer-provinces');
+        const gDeserts = gMain.append('g').attr('id', 'layer-deserts');
+        const gOceans = gMain.append('g').attr('id', 'layer-oceans');
+        const gContinents = gMain.append('g').attr('id', 'layer-continents');
+        const gHighlight = gMain.append('g').attr('id', 'layer-highlight');
+
+        let projection = d3.geoNaturalEarth1()
+            .scale(width / 5.4)
+            .translate([width / 2, height / 1.92]);
+
+        let pathGenerator = d3.geoPath().projection(projection);
+
+        const zoom = d3.zoom()
+            .scaleExtent([1, 28])
+            .clickDistance(16) // Akıllı tahtada parmak dokunuşundaki mikro kaymaları sürükleme saymaz, ama sürüklemeyi tıklamadan kesin ayırır
+            .filter((event) => {
+                // Sağ tık hariç tüm dokunmatik (tek/çift parmak) ve fare hareketlerine izin ver
+                return !event.ctrlKey && event.button !== 2;
+            })
+            .on('start', () => {
+                state.isDraggingOrZooming = false;
+            })
+            .on('zoom', (event) => {
+                if (event.sourceEvent) {
+                    state.isDraggingOrZooming = true;
+                }
+                gMain.attr('transform', event.transform);
+                state.currentZoomK = event.transform.k;
+                updateZoomDependentStyles();
+            })
+            .on('end', () => {
+                if (state.isDraggingOrZooming) {
+                    state.lastGestureEndTime = Date.now();
+                }
+                setTimeout(() => {
+                    state.isDraggingOrZooming = false;
+                }, 80);
+            });
+
+        svg.call(zoom);
+
+        // Sürükleme veya iki parmakla büyütme hemen ardından gelen yanlışlıkla tıklamaları engelleyen koruma
+        function isSafeMapTap(event) {
+            if (event && event.defaultPrevented) return false;
+            if (state.isDraggingOrZooming) return false;
+            if (Date.now() - state.lastGestureEndTime < 140) return false;
+            return true;
+        }
+
+        // =========================================================================
+        // 4. HARİTA VERİLERİNİ YÜKLEME VE KATMANLARI ÇİZME
+        // =========================================================================
+        const importantCountryMap = new Map(IMPORTANT_COUNTRIES.map(c => [c.iso, c]));
+        let turkeyBorderFeature = null;
+        let provincesUsingFallback = false;
+
+        async function initMapData() {
+            try {
+                const worldRes = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
+                const worldTopo = await worldRes.json();
+                const countriesGeo = topojson.feature(worldTopo, worldTopo.objects.countries);
+
+                // Antarktika dışındaki ülkeler ve Türkiye sınırı
+                const filteredFeatures = countriesGeo.features.filter(f => Number(f.id) !== 10);
+                turkeyBorderFeature = filteredFeatures.find(f => Number(f.id) === 792) || null;
+
+                drawGraticule();
+                drawCountries(filteredFeatures);
+
+                // Türkiye 81 İl Sınırları (GeoJSON + Voronoi Yedeği)
+                let provincesLoaded = false;
+                const trSources = [
+                    'https://raw.githubusercontent.com/cihadturhan/tr-geojson/master/geo/tr-cities-utf8.json',
+                    'https://raw.githubusercontent.com/alpers/Turkey-Maps-GeoJSON/master/tr-cities-utf8.json'
+                ];
+
+                for (const url of trSources) {
+                    try {
+                        const trRes = await fetch(url);
+                        if (trRes.ok) {
+                            const trGeo = await trRes.json();
+                            if (trGeo && trGeo.features && trGeo.features.length > 0) {
+                                drawTurkeyProvincesGeoJSON(trGeo.features);
+                                provincesLoaded = true;
+                                provincesUsingFallback = false;
+                                break;
+                            }
+                        }
+                    } catch (e) {
+                        // Sonraki kaynağa geç
+                    }
+                }
+
+                if (!provincesLoaded) {
+                    drawTurkeyProvincesVoronoiFallback();
+                    provincesUsingFallback = true;
+                }
+
+                drawDeserts();
+                drawOceans();
+                drawContinents();
+                applyMapTheme();
+                updateLayerVisibility();
+                updateZoomDependentStyles();
+            } catch (err) {
+                console.error('Harita yükleme hatası:', err);
+            } finally {
+                document.getElementById('loading-overlay').classList.add('hidden');
+            }
+        }
+
+        function drawGraticule() {
+            const graticule = d3.geoGraticule().step([30, 30]);
+            gGraticule.append('path')
+                .datum(graticule())
+                .attr('class', 'graticule-lines')
+                .attr('d', pathGenerator)
+                .attr('fill', 'none')
+                .attr('stroke', MAP_THEMES[state.theme].graticule)
+                .attr('stroke-width', 0.6);
+
+            const equator = {
+                type: 'LineString',
+                coordinates: d3.range(-180, 181, 5).map(lon => [lon, 0])
+            };
+            gGraticule.append('path')
+                .datum(equator)
+                .attr('class', 'equator-line')
+                .attr('d', pathGenerator)
+                .attr('fill', 'none')
+                .attr('stroke', MAP_THEMES[state.theme].equator)
+                .attr('stroke-width', 1)
+                .attr('stroke-dasharray', '4,3');
+        }
+
+        function drawCountries(features) {
+            gCountries.selectAll('path.country-path')
+                .data(features)
+                .enter()
+                .append('path')
+                .attr('class', 'country-path')
+                .attr('d', pathGenerator)
+                .attr('data-iso', d => Number(d.id))
+                .style('cursor', d => importantCountryMap.has(Number(d.id)) ? 'pointer' : 'default')
+                .on('click', (event, d) => {
+                    if (!isSafeMapTap(event)) return;
+                    const info = importantCountryMap.get(Number(d.id));
+                    if (!info) {
+                        clearCurrentSelection();
+                        return;
+                    }
+                    event.stopPropagation();
+                    const item = {
+                        ...info,
+                        id: `country-${info.iso}`,
+                        category: 'Önemli Ülke',
+                        type: 'country'
+                    };
+                    if (state.quiz.active) {
+                        handleQuizSelection(item);
+                    } else {
+                        selectAndShowItem(item, false);
+                    }
+                });
+
+            const countryLabels = gCountries.selectAll('g.country-label-group')
+                .data(IMPORTANT_COUNTRIES)
+                .enter()
+                .append('g')
+                .attr('class', 'country-label-group pointer-events-none')
+                .attr('transform', d => {
+                    const coords = projection([d.lon, d.lat]);
+                    return coords ? `translate(${coords[0]}, ${coords[1]})` : 'translate(-999,-999)';
+                });
+
+            countryLabels.append('text')
+                .attr('class', 'country-label-text font-semibold')
+                .attr('text-anchor', 'middle')
+                .attr('dy', '0.35em')
+                .attr('font-size', '6px')
+                .attr('paint-order', 'stroke')
+                .attr('stroke-width', '1.4px')
+                .text(d => d.name.replace(' (Birleşik Krallık)', '').replace(' Cumhuriyeti', ''));
+        }
+
+        function normalizeTrName(str) {
+            return String(str || '')
+                .replace(/İ/g, 'i')
+                .replace(/I/g, 'ı')
+                .replace(/Ş/g, 'ş')
+                .replace(/Ğ/g, 'ğ')
+                .replace(/Ü/g, 'ü')
+                .replace(/Ö/g, 'ö')
+                .replace(/Ç/g, 'ç')
+                .toLowerCase()
+                .replace(/â/g, 'a')
+                .replace(/î/g, 'i')
+                .replace(/û/g, 'u')
+                .replace(/ı/g, 'i')
+                .replace(/ş/g, 's')
+                .replace(/ğ/g, 'g')
+                .replace(/ü/g, 'u')
+                .replace(/ö/g, 'o')
+                .replace(/ç/g, 'c')
+                .replace(/[().-]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function drawTurkeyProvincesGeoJSON(features) {
+            const provByName = new Map(TURKEY_PROVINCES.map(p => [normalizeTrName(p.name), p]));
+            const provinceLabels = [];
+
+            gProvinces.selectAll('path.province-path')
+                .data(features)
+                .enter()
+                .append('path')
+                .attr('class', 'province-path')
+                .attr('d', pathGenerator)
+                .style('cursor', 'pointer')
+                .each(function (d) {
+                    const props = d.properties || {};
+                    const rawName = props.name || props.NAME_1 || props.il || props.province || '';
+                    const plateNum = Number(props.number || props.plate || props.id);
+                    let matched = provByName.get(normalizeTrName(rawName));
+                    if (!matched && plateNum) {
+                        matched = TURKEY_PROVINCES.find(p => p.plate === plateNum);
+                    }
+                    const [centroidLon, centroidLat] = d3.geoCentroid(d);
+                    const lon = matched && matched.name === 'Antalya' ? matched.lon : centroidLon;
+                    const lat = matched && matched.name === 'Antalya' ? matched.lat : centroidLat;
+                    d._provInfo = matched
+                        ? { ...matched, lat, lon }
+                        : {
+                            plate: plateNum || 0,
+                            name: rawName || 'İl',
+                            region: 'Türkiye',
+                            lat,
+                            lon,
+                            desc: 'Türkiye Cumhuriyeti ili.'
+                        };
+                    provinceLabels.push(d._provInfo);
+                    d3.select(this).attr('data-prov-id', `prov-${d._provInfo.plate}`);
+                })
+                .on('click', (event, d) => {
+                    if (!isSafeMapTap(event)) return;
+                    event.stopPropagation();
+                    const p = d._provInfo;
+                    const item = {
+                        ...p,
+                        id: `prov-${p.plate}`,
+                        category: `Türkiye İli (${String(p.plate).padStart(2, '0')})`,
+                        type: 'province'
+                    };
+                    if (state.quiz.active) {
+                        handleQuizSelection(item);
+                    } else {
+                        selectAndShowItem(item, false);
+                    }
+                });
+
+            drawProvinceLabels(provinceLabels);
+        }
+
+        function drawTurkeyProvincesVoronoiFallback() {
+            const points = TURKEY_PROVINCES.map(p => projection([p.lon, p.lat]));
+            const delaunay = d3.Delaunay.from(points);
+            const bounds = turkeyBorderFeature ? pathGenerator.bounds(turkeyBorderFeature) : [[width * 0.52, height * 0.3], [width * 0.62, height * 0.38]];
+            const voronoi = delaunay.voronoi([bounds[0][0] - 10, bounds[0][1] - 10, bounds[1][0] + 10, bounds[1][1] + 10]);
+
+            if (turkeyBorderFeature) {
+                defs.select('#turkey-clip').remove();
+                defs.append('clipPath')
+                    .attr('id', 'turkey-clip')
+                    .append('path')
+                    .attr('d', pathGenerator(turkeyBorderFeature));
+            }
+
+            const cellGroup = gProvinces.append('g')
+                .attr('clip-path', turkeyBorderFeature ? 'url(#turkey-clip)' : null);
+
+            cellGroup.selectAll('path.province-path')
+                .data(TURKEY_PROVINCES)
+                .enter()
+                .append('path')
+                .attr('class', 'province-path')
+                .attr('d', (d, i) => voronoi.renderCell(i))
+                .attr('data-prov-id', d => `prov-${d.plate}`)
+                .style('cursor', 'pointer')
+                .on('click', (event, p) => {
+                    if (!isSafeMapTap(event)) return;
+                    event.stopPropagation();
+                    const item = {
+                        ...p,
+                        id: `prov-${p.plate}`,
+                        category: `Türkiye İli (${String(p.plate).padStart(2, '0')})`,
+                        type: 'province'
+                    };
+                    if (state.quiz.active) {
+                        handleQuizSelection(item);
+                    } else {
+                        selectAndShowItem(item, false);
+                    }
+                });
+
+            drawProvinceLabels();
+        }
+
+        function drawProvinceLabels(provinces = TURKEY_PROVINCES) {
+            const labels = gProvinces.selectAll('g.province-label-group')
+                .data(provinces)
+                .enter()
+                .append('g')
+                .attr('class', 'province-label-group pointer-events-none')
+                .attr('transform', d => {
+                    const coords = projection([d.lon, d.lat]);
+                    return coords ? `translate(${coords[0]}, ${coords[1]})` : 'translate(-999,-999)';
+                });
+
+            labels.append('text')
+                .attr('class', 'province-label-text font-semibold')
+                .attr('text-anchor', 'middle')
+                .attr('dy', '0.35em')
+                .attr('font-size', '2.1px')
+                .attr('paint-order', 'stroke')
+                .attr('stroke-width', '0.45px')
+                .text(d => d.name);
+        }
+
+        function drawDeserts() {
+            const groups = gDeserts.selectAll('g.desert-marker')
+                .data(DESERTS_DATA)
+                .enter()
+                .append('g')
+                .attr('class', 'desert-marker marker-group')
+                .attr('data-id', d => d.id)
+                .attr('transform', d => {
+                    const coords = projection([d.lon, d.lat]);
+                    return `translate(${coords[0]}, ${coords[1]})`;
+                })
+                .on('click', (event, d) => {
+                    if (!isSafeMapTap(event)) return;
+                    event.stopPropagation();
+                    const item = { ...d, type: 'desert' };
+                    if (state.quiz.active) {
+                        handleQuizSelection(item);
+                    } else {
+                        selectAndShowItem(item, false);
+                    }
+                });
+
+            // Akıllı tahta parmak dokunuşu için görünmez geniş dokunma alanı
+            groups.append('circle')
+                .attr('r', 22)
+                .attr('fill', 'transparent');
+
+            groups.append('circle')
+                .attr('class', 'desert-halo')
+                .attr('r', 12)
+                .attr('fill', MAP_THEMES[state.theme].desertHalo);
+
+            groups.append('circle')
+                .attr('class', 'desert-dot')
+                .attr('r', 4.2)
+                .attr('fill', '#f59e0b')
+                .attr('stroke', '#fffbeb')
+                .attr('stroke-width', 1.2);
+
+            groups.append('text')
+                .attr('class', 'desert-label-text font-bold')
+                .attr('y', -7.5)
+                .attr('text-anchor', 'middle')
+                .attr('font-size', '6.5px')
+                .attr('paint-order', 'stroke')
+                .attr('stroke-width', '1.6px')
+                .text(d => d.name.replace(' Çölü', ''));
+        }
+
+        function drawOceans() {
+            const groups = gOceans.selectAll('g.ocean-marker')
+                .data(OCEANS_DATA)
+                .enter()
+                .append('g')
+                .attr('class', 'ocean-marker marker-group')
+                .attr('transform', d => {
+                    const coords = projection([d.lon, d.lat]);
+                    return `translate(${coords[0]}, ${coords[1]})`;
+                })
+                .on('click', (event, d) => {
+                    if (!isSafeMapTap(event)) return;
+                    event.stopPropagation();
+                    const normalized = d.id === 'oc-pacific-e'
+                        ? OCEANS_DATA.find(o => o.id === 'oc-pacific-w')
+                        : d;
+                    const item = { ...normalized, type: 'ocean' };
+                    if (state.quiz.active) {
+                        handleQuizSelection(item);
+                    } else {
+                        selectAndShowItem(item, false);
+                    }
+                });
+
+            // Akıllı tahta için genişletilmiş görünmez dokunma alanı
+            groups.append('rect')
+                .attr('x', -62)
+                .attr('y', -18)
+                .attr('width', 124)
+                .attr('height', 36)
+                .attr('rx', 14)
+                .attr('fill', 'transparent');
+
+            groups.append('rect')
+                .attr('class', 'ocean-badge-rect')
+                .attr('x', -52)
+                .attr('y', -10)
+                .attr('width', 104)
+                .attr('height', 20)
+                .attr('rx', 10)
+                .attr('stroke-width', 1);
+
+            groups.append('text')
+                .attr('class', 'ocean-badge-text font-bold tracking-wide')
+                .attr('text-anchor', 'middle')
+                .attr('dy', '0.35em')
+                .attr('font-size', '7px')
+                .text(d => d.name.replace(' (Pasifik)', '').replace(' (Atlantik)', ''));
+        }
+
+        function drawContinents() {
+            const groups = gContinents.selectAll('g.continent-marker')
+                .data(CONTINENTS_DATA)
+                .enter()
+                .append('g')
+                .attr('class', 'continent-marker marker-group')
+                .attr('transform', d => {
+                    const coords = projection([d.lon, d.lat]);
+                    return `translate(${coords[0]}, ${coords[1]})`;
+                })
+                .on('click', (event, d) => {
+                    if (!isSafeMapTap(event)) return;
+                    event.stopPropagation();
+                    const item = { ...d, type: 'continent' };
+                    if (state.quiz.active) {
+                        handleQuizSelection(item);
+                    } else {
+                        selectAndShowItem(item, false);
+                    }
+                });
+
+            // Akıllı tahta için genişletilmiş görünmez dokunma alanı
+            groups.append('rect')
+                .attr('x', -54)
+                .attr('y', -18)
+                .attr('width', 108)
+                .attr('height', 36)
+                .attr('rx', 10)
+                .attr('fill', 'transparent');
+
+            groups.append('rect')
+                .attr('class', 'continent-badge-rect')
+                .attr('x', -44)
+                .attr('y', -10)
+                .attr('width', 88)
+                .attr('height', 20)
+                .attr('rx', 6)
+                .attr('stroke-width', 1.2);
+
+            groups.append('text')
+                .attr('class', 'continent-badge-text font-extrabold uppercase tracking-wider')
+                .attr('text-anchor', 'middle')
+                .attr('dy', '0.35em')
+                .attr('font-size', '7.2px')
+                .text(d => d.name);
+        }
+
+        // =========================================================================
+        // 5. TEMA, KATMAN GÖRÜNÜRLÜĞÜ VE ZOOM UYARLAMALARI
+        // =========================================================================
+        function applyMapTheme() {
+            const t = MAP_THEMES[state.theme];
+            d3.select('#ocean-stop-inner').attr('stop-color', t.oceanInner);
+            d3.select('#ocean-stop-outer').attr('stop-color', t.oceanOuter);
+            gGraticule.selectAll('.graticule-lines').attr('stroke', t.graticule);
+            gGraticule.selectAll('.equator-line').attr('stroke', t.equator);
+
+            gCountries.selectAll('.country-label-text')
+                .attr('fill', t.countryLabelFill)
+                .attr('stroke', t.countryLabelStroke);
+
+            gProvinces.selectAll('.province-label-text')
+                .attr('fill', t.provinceLabelFill)
+                .attr('stroke', t.provinceLabelStroke);
+
+            gDeserts.selectAll('.desert-halo').attr('fill', t.desertHalo);
+            gDeserts.selectAll('.desert-label-text')
+                .attr('fill', t.desertLabelFill)
+                .attr('stroke', t.desertLabelStroke);
+
+            gOceans.selectAll('.ocean-badge-rect')
+                .attr('fill', t.oceanBadgeFill)
+                .attr('stroke', t.oceanBadgeStroke);
+            gOceans.selectAll('.ocean-badge-text').attr('fill', t.oceanBadgeText);
+
+            gContinents.selectAll('.continent-badge-rect')
+                .attr('fill', t.continentBadgeFill)
+                .attr('stroke', t.continentBadgeStroke);
+            gContinents.selectAll('.continent-badge-text').attr('fill', t.continentBadgeText);
+
+            updateLayerVisibility();
+        }
+
+        function updateLayerVisibility() {
+            const t = MAP_THEMES[state.theme];
+            const labelsVisible = state.showLabels && !state.quiz.active;
+
+            gContinents.style('display', state.layers.continents ? null : 'none');
+            gOceans.style('display', state.layers.oceans ? null : 'none');
+            gDeserts.style('display', state.layers.deserts ? null : 'none');
+            gProvinces.style('display', state.layers.provinces ? null : 'none');
+
+            gCountries.selectAll('path.country-path')
+                .attr('vector-effect', 'non-scaling-stroke')
+                .attr('fill', function (d) {
+                    const iso = Number(d.id);
+                    const cId = `country-${iso}`;
+                    if (state.quiz.revealedTargetId === cId) return '#10b981';
+                    if (state.quiz.wrongTargetId === cId) return '#ef4444';
+                    if (state.selectedItem && state.selectedItem.id === cId) return '#38bdf8';
+                    if (!state.layers.countries || !importantCountryMap.has(iso)) return t.landDefault;
+                    return iso === 792 ? t.countryTurkey : t.countryImportant;
+                })
+                .attr('stroke', function (d) {
+                    const iso = Number(d.id);
+                    const cId = `country-${iso}`;
+                    if (state.quiz.revealedTargetId === cId) return '#ecfdf5';
+                    if (state.quiz.wrongTargetId === cId) return '#fee2e2';
+                    if (state.layers.countries && importantCountryMap.has(iso)) return t.countryImportantStroke;
+                    return t.landStrokeDefault;
+                })
+                .attr('stroke-width', d => {
+                    const iso = Number(d.id);
+                    return (state.layers.countries && importantCountryMap.has(iso)) ? 0.55 : 0.3;
+                });
+
+            gProvinces.selectAll('path.province-path')
+                .attr('vector-effect', 'non-scaling-stroke')
+                .attr('fill', function (d) {
+                    const pId = d3.select(this).attr('data-prov-id');
+                    if (state.quiz.revealedTargetId === pId) return '#10b981';
+                    if (state.quiz.wrongTargetId === pId) return '#ef4444';
+                    if (state.selectedItem && state.selectedItem.id === pId) return '#38bdf8';
+                    return t.provinceFill;
+                })
+                .attr('stroke', function (d) {
+                    const pId = d3.select(this).attr('data-prov-id');
+                    if (state.quiz.revealedTargetId === pId) return '#ecfdf5';
+                    if (state.quiz.wrongTargetId === pId) return '#fee2e2';
+                    return t.provinceStroke;
+                })
+                .attr('stroke-width', 0.65);
+
+            gCountries.selectAll('.country-label-group')
+                .style('display', (state.layers.countries && labelsVisible) ? null : 'none');
+            gProvinces.selectAll('.province-label-group')
+                .style('display', (state.layers.provinces && labelsVisible) ? null : 'none');
+            gDeserts.selectAll('.desert-label-text')
+                .style('display', labelsVisible ? null : 'none');
+            gOceans.selectAll('.ocean-badge-text')
+                .style('display', labelsVisible ? null : 'none');
+            gContinents.selectAll('.continent-badge-text')
+                .style('display', labelsVisible ? null : 'none');
+
+            updateProvinceLabelVisibility();
+        }
+
+        function updateZoomDependentStyles() {
+            const k = state.currentZoomK || 1;
+            const markerScale = Math.max(0.28, 1 / Math.pow(k, 0.62));
+            const provinceLabelScale = k * Math.pow(Math.max(1, k / 3.2), 0.15);
+
+            gDeserts.selectAll('g.desert-marker').attr('transform', d => {
+                const coords = projection([d.lon, d.lat]);
+                return `translate(${coords[0]}, ${coords[1]}) scale(${markerScale})`;
+            });
+            gOceans.selectAll('g.ocean-marker').attr('transform', d => {
+                const coords = projection([d.lon, d.lat]);
+                return `translate(${coords[0]}, ${coords[1]}) scale(${markerScale})`;
+            });
+            gContinents.selectAll('g.continent-marker').attr('transform', d => {
+                const coords = projection([d.lon, d.lat]);
+                return `translate(${coords[0]}, ${coords[1]}) scale(${markerScale})`;
+            });
+
+            gCountries.selectAll('.country-label-text')
+                .attr('font-size', `${Math.max(2.2, 6 / Math.pow(k, 0.45))}px`);
+
+            gProvinces.selectAll('.province-label-text')
+                .attr('font-size', `${7.5 / provinceLabelScale}px`)
+                .attr('stroke-width', `${0.45 / provinceLabelScale}px`);
+
+            updateProvinceLabelVisibility();
+        }
+
+        function updateProvinceLabelVisibility() {
+            const shouldShow = state.currentZoomK >= 3.2
+                && state.layers.provinces
+                && state.showLabels
+                && !state.quiz.active;
+            const groups = gProvinces.selectAll('.province-label-group').nodes();
+
+            if (!shouldShow) {
+                groups.forEach(group => d3.select(group).style('opacity', 0));
+                return;
+            }
+
+            const svgBounds = svg.node().getBoundingClientRect();
+            const candidates = groups.map(group => {
+                const text = group.querySelector('.province-label-text');
+                return { group, text, bounds: text.getBoundingClientRect() };
+            }).filter(({ bounds }) => (
+                bounds.width > 0
+                && bounds.height > 0
+                && bounds.right > svgBounds.left
+                && bounds.left < svgBounds.right
+                && bounds.bottom > svgBounds.top
+                && bounds.top < svgBounds.bottom
+            )).sort((a, b) => (
+                a.text.textContent.length - b.text.textContent.length
+                || a.bounds.top - b.bounds.top
+                || a.bounds.left - b.bounds.left
+            ));
+
+            const visibleBounds = [];
+            candidates.forEach(({ group, bounds }) => {
+                const paddedBounds = {
+                    left: bounds.left - 2,
+                    right: bounds.right + 2,
+                    top: bounds.top - 1,
+                    bottom: bounds.bottom + 1
+                };
+                const overlaps = visibleBounds.some(visible => (
+                    paddedBounds.left < visible.right
+                    && paddedBounds.right > visible.left
+                    && paddedBounds.top < visible.bottom
+                    && paddedBounds.bottom > visible.top
+                ));
+
+                d3.select(group).style('opacity', overlaps ? 0 : 1);
+                if (!overlaps) visibleBounds.push(paddedBounds);
+            });
+
+            groups.forEach(group => {
+                if (!candidates.some(candidate => candidate.group === group)) {
+                    d3.select(group).style('opacity', 0);
+                }
+            });
+        }
+
+        // =========================================================================
+        // 6. ODAKLANMA, VURGULAMA VE BİLGİ KARTI
+        // =========================================================================
+        function focusOnCoordinates(lon, lat, scale = 3.5) {
+            const coords = projection([lon, lat]);
+            if (!coords) return;
+            const transform = d3.zoomIdentity
+                .translate(width / 2, height / 2)
+                .scale(scale)
+                .translate(-coords[0], -coords[1]);
+
+            svg.transition()
+                .duration(650)
+                .call(zoom.transform, transform);
+        }
+
+        function resetMapView() {
+            svg.transition()
+                .duration(650)
+                .call(zoom.transform, d3.zoomIdentity);
+        }
+
+        function showHighlightMarker(lon, lat, color = '#38bdf8', wrongCoords = null) {
+            gHighlight.selectAll('*').remove();
+            const k = state.currentZoomK || 1;
+            const s = Math.max(0.22, 1 / Math.pow(k, 0.65));
+
+            if (wrongCoords) {
+                const wProj = projection([wrongCoords.lon, wrongCoords.lat]);
+                if (wProj) {
+                    const wg = gHighlight.append('g')
+                        .attr('transform', `translate(${wProj[0]}, ${wProj[1]}) scale(${s})`);
+                    wg.append('circle')
+                        .attr('r', 12)
+                        .attr('fill', 'rgba(239, 68, 68, 0.25)')
+                        .attr('stroke', '#ef4444')
+                        .attr('stroke-width', 2);
+                    wg.append('path')
+                        .attr('d', 'M-4,-4 L4,4 M4,-4 L-4,4')
+                        .attr('stroke', '#ef4444')
+                        .attr('stroke-width', 2.2)
+                        .attr('stroke-linecap', 'round');
+                }
+            }
+
+            const coords = projection([lon, lat]);
+            if (!coords) return;
+            const g = gHighlight.append('g')
+                .attr('transform', `translate(${coords[0]}, ${coords[1]}) scale(${s})`);
+
+            g.append('circle')
+                .attr('class', 'pulse-ring')
+                .attr('r', 14)
+                .attr('fill', 'none')
+                .attr('stroke', color)
+                .attr('stroke-width', 2.5);
+
+            g.append('circle')
+                .attr('r', 6)
+                .attr('fill', color)
+                .attr('stroke', '#ffffff')
+                .attr('stroke-width', 2);
+        }
+
+        function selectAndShowItem(item, shouldZoom = true) {
+            state.selectedItem = item;
+            updateLayerVisibility();
+
+            document.getElementById('info-category').textContent = item.category;
+            document.getElementById('info-title').textContent = item.name;
+            document.getElementById('info-region').textContent = item.region;
+            document.getElementById('info-desc').textContent = item.desc;
+            document.getElementById('info-card').classList.remove('hidden');
+
+            if (shouldZoom) {
+                const zoomLevel = item.type === 'province' ? 7.2 : (item.type === 'continent' || item.type === 'ocean' ? 2.2 : 3.8);
+                focusOnCoordinates(item.lon, item.lat, zoomLevel);
+                setTimeout(() => showHighlightMarker(item.lon, item.lat, '#38bdf8'), 250);
+            } else {
+                showHighlightMarker(item.lon, item.lat, '#38bdf8');
+            }
+        }
+
+        function clearCurrentSelection() {
+            if (!state.selectedItem) return;
+            state.selectedItem = null;
+            document.getElementById('info-card').classList.add('hidden');
+            gHighlight.selectAll('*').remove();
+            updateLayerVisibility();
+        }
+
+        // =========================================================================
+        // 7. NAVBAR SEKMELERİ, KATMAN FİLTRELERİ VE TEMA KONTROLLERİ
+        // =========================================================================
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                clearCurrentSelection();
+                const tab = btn.getAttribute('data-tab');
+                state.activeTab = tab;
+
+                document.querySelectorAll('.nav-btn').forEach(b => {
+                    b.classList.remove('active', 'bg-sky-600', 'text-white', 'shadow-sm');
+                    if (b.getAttribute('data-tab') !== 'test') {
+                        b.classList.add('text-slate-600', 'dark:text-slate-300');
+                    }
+                });
+                btn.classList.add('active', 'bg-sky-600', 'text-white', 'shadow-sm');
+                btn.classList.remove('text-slate-600', 'dark:text-slate-300');
+
+                if (tab === 'test') {
+                    enterQuizMode();
+                    return;
+                }
+
+                if (state.quiz.active) exitQuizMode();
+
+                if (tab === 'karma') {
+                    state.layers = { continents: true, oceans: true, countries: true, deserts: true, provinces: true };
+                    resetMapView();
+                } else if (tab === 'kitalar') {
+                    state.layers = { continents: true, oceans: true, countries: false, deserts: false, provinces: false };
+                    resetMapView();
+                } else if (tab === 'ulkeler') {
+                    state.layers = { continents: false, oceans: false, countries: true, deserts: false, provinces: false };
+                    resetMapView();
+                } else if (tab === 'coller') {
+                    state.layers = { continents: false, oceans: false, countries: false, deserts: true, provinces: false };
+                    resetMapView();
+                } else if (tab === 'iller') {
+                    state.layers = { continents: false, oceans: false, countries: false, deserts: false, provinces: true };
+                    focusOnCoordinates(35.2, 39.0, 6.8);
+                }
+
+                syncFilterCheckboxes();
+                updateLayerVisibility();
+            });
+        });
+
+        function syncFilterCheckboxes() {
+            document.querySelectorAll('.layer-toggle').forEach(cb => {
+                const layer = cb.getAttribute('data-layer');
+                cb.checked = !!state.layers[layer];
+            });
+        }
+
+        document.querySelectorAll('.layer-toggle').forEach(cb => {
+            cb.addEventListener('change', (e) => {
+                clearCurrentSelection();
+                const layer = e.target.getAttribute('data-layer');
+                state.layers[layer] = e.target.checked;
+                updateLayerVisibility();
+            });
+        });
+
+        document.getElementById('filter-panel').addEventListener('click', (e) => {
+            if (!e.target.closest('input') && !e.target.closest('label')) {
+                clearCurrentSelection();
+            }
+        });
+
+        document.getElementById('toggle-labels').addEventListener('change', (e) => {
+            clearCurrentSelection();
+            state.showLabels = e.target.checked;
+            updateLayerVisibility();
+        });
+
+        document.getElementById('toggle-filter-body').addEventListener('click', () => {
+            const body = document.getElementById('filter-panel-body');
+            const chevron = document.getElementById('filter-chevron');
+            body.classList.toggle('hidden');
+            chevron.style.transform = body.classList.contains('hidden') ? 'rotate(180deg)' : 'rotate(0deg)';
+        });
+
+        document.getElementById('btn-focus-world').addEventListener('click', resetMapView);
+        document.getElementById('btn-focus-turkey').addEventListener('click', () => {
+            state.layers.provinces = true;
+            syncFilterCheckboxes();
+            updateLayerVisibility();
+            focusOnCoordinates(35.2, 39.0, 6.8);
+        });
+
+        document.getElementById('close-info-card').addEventListener('click', () => {
+            clearCurrentSelection();
+        });
+
+        document.getElementById('zoom-in').addEventListener('click', () => {
+            svg.transition().duration(300).call(zoom.scaleBy, 1.5);
+        });
+        document.getElementById('zoom-out').addEventListener('click', () => {
+            svg.transition().duration(300).call(zoom.scaleBy, 0.67);
+        });
+        document.getElementById('zoom-reset').addEventListener('click', resetMapView);
+
+        // Gündüz / Gece Modu Değiştirici
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            const body = document.body;
+            const sunIcon = document.getElementById('theme-icon-sun');
+            const moonIcon = document.getElementById('theme-icon-moon');
+
+            if (state.theme === 'dark') {
+                state.theme = 'light';
+                body.classList.remove('dark');
+                sunIcon.classList.add('hidden');
+                moonIcon.classList.remove('hidden');
+            } else {
+                state.theme = 'dark';
+                body.classList.add('dark');
+                moonIcon.classList.add('hidden');
+                sunIcon.classList.remove('hidden');
+            }
+            applyMapTheme();
+        });
+
+        // =========================================================================
+        // 8. HIZLI ARAMA KUTUSU
+        // =========================================================================
+        const searchInput = document.getElementById('search-input');
+        const searchResults = document.getElementById('search-results');
+        const clearSearchBtn = document.getElementById('clear-search');
+
+        function renderSearchDropdown() {
+            const rawQuery = searchInput.value || '';
+            const q = normalizeTrName(rawQuery);
+            clearSearchBtn.classList.toggle('hidden', rawQuery.trim().length === 0);
+
+            if (!q) {
+                searchResults.innerHTML = '';
+                searchResults.classList.add('hidden');
+                return;
+            }
+
+            const matches = ALL_ITEMS
+                .map(item => {
+                    const normName = normalizeTrName(item.name);
+                    const normRegion = normalizeTrName(item.region);
+                    const normCat = normalizeTrName(item.category);
+                    const normAliases = (item.aliases || []).map(normalizeTrName);
+                    const startsWithName = normName.startsWith(q);
+                    const wordStartsWith = normName.split(' ').some(w => w.startsWith(q));
+                    const includesName = normName.includes(q);
+                    const includesAlias = normAliases.some(alias => alias.includes(q));
+                    const includesOther = normRegion.includes(q) || normCat.includes(q) || includesAlias;
+
+                    let score = 0;
+                    if (startsWithName) score = 100;
+                    else if (wordStartsWith) score = 75;
+                    else if (includesName) score = 50;
+                    else if (includesOther) score = 25;
+
+                    return { item, score };
+                })
+                .filter(entry => entry.score > 0)
+                .sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name, 'tr'))
+                .slice(0, 15)
+                .map(entry => entry.item);
+
+            if (matches.length === 0) {
+                searchResults.innerHTML = `<div class="p-3 text-xs text-slate-500 dark:text-slate-400 text-center">"${rawQuery.trim()}" için sonuç bulunamadı</div>`;
+            } else {
+                searchResults.innerHTML = matches.map(m => `
+                    <button type="button" data-item-id="${m.id}" class="search-result-btn w-full text-left px-3 py-2.5 hover:bg-sky-50 dark:hover:bg-slate-800/90 transition-colors flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${m.name}</div>
+                            <div class="text-[10px] text-slate-500 dark:text-slate-400 truncate">${m.region}</div>
+                        </div>
+                        <span class="text-[10px] px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold shrink-0">${m.category}</span>
+                    </button>
+                `).join('');
+            }
+            searchResults.classList.remove('hidden');
+        }
+
+        searchInput.addEventListener('input', renderSearchDropdown);
+        searchInput.addEventListener('focus', () => {
+            if (searchInput.value.trim().length > 0) {
+                renderSearchDropdown();
+            }
+        });
+
+        searchResults.addEventListener('click', (e) => {
+            const btn = e.target.closest('.search-result-btn');
+            if (!btn) return;
+            const id = btn.getAttribute('data-item-id');
+            const found = ALL_ITEMS.find(i => i.id === id);
+            if (!found) return;
+
+            if (state.quiz.active) exitQuizMode();
+
+            if (found.type === 'province') state.layers.provinces = true;
+            if (found.type === 'country') state.layers.countries = true;
+            if (found.type === 'desert') state.layers.deserts = true;
+            if (found.type === 'continent') state.layers.continents = true;
+            if (found.type === 'ocean') state.layers.oceans = true;
+            syncFilterCheckboxes();
+            updateLayerVisibility();
+
+            selectAndShowItem(found, true);
+            searchInput.value = found.name;
+            clearSearchBtn.classList.remove('hidden');
+            searchResults.classList.add('hidden');
+        });
+
+        clearSearchBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            searchInput.value = '';
+            clearSearchBtn.classList.add('hidden');
+            searchResults.innerHTML = '';
+            searchResults.classList.add('hidden');
+            searchInput.focus();
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#search-input') && !e.target.closest('#search-results') && !e.target.closest('#clear-search')) {
+                searchResults.classList.add('hidden');
+            }
+        });
+
+        // =========================================================================
+        // 9. İNTERAKTİF HARİTA TESTİ MODU (TEKRARSIZ DESTE SİSTEMİ & DOĞRU YER VURGUSU)
+        // =========================================================================
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function refillQuizDeck() {
+            const pool = getQuizPool();
+            let shuffled = shuffleArray(pool);
+
+            // Yeni destenin ilk sorusu bir önceki destenin son sorusuyla aynı olmasın
+            if (shuffled.length > 1 && state.quiz.lastAskedId && shuffled[0].id === state.quiz.lastAskedId) {
+                const swapIndex = Math.floor(Math.random() * (shuffled.length - 1)) + 1;
+                [shuffled[0], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[0]];
+            }
+            state.quiz.deck = shuffled;
+        }
+
+        function drawNextUniqueQuestion() {
+            if (!state.quiz.deck || state.quiz.deck.length === 0) {
+                refillQuizDeck();
+            }
+
+            let nextItem = state.quiz.deck.shift();
+
+            // Ek güvenlik: Son sorulanlar penceresiyle çakışma varsa ve destede başka eleman varsa yer değiştir
+            if (
+                state.quiz.deck.length > 0 &&
+                state.quiz.recentQuestionIds.includes(nextItem.id)
+            ) {
+                const altIdx = state.quiz.deck.findIndex(item => !state.quiz.recentQuestionIds.includes(item.id));
+                if (altIdx !== -1) {
+                    const altItem = state.quiz.deck[altIdx];
+                    state.quiz.deck[altIdx] = nextItem;
+                    nextItem = altItem;
+                }
+            }
+
+            state.quiz.lastAskedId = nextItem.id;
+            const poolSize = getQuizPool().length;
+            const maxHistory = Math.max(1, Math.min(15, poolSize - 1));
+            state.quiz.recentQuestionIds.push(nextItem.id);
+            if (state.quiz.recentQuestionIds.length > maxHistory) {
+                state.quiz.recentQuestionIds.shift();
+            }
+
+            return nextItem;
+        }
+
+        function updateQuizAccuracy() {
+            const accuracy = state.quiz.total === 0
+                ? 0
+                : Math.round((state.quiz.score / state.quiz.total) * 100);
+            document.getElementById('quiz-accuracy').textContent = `${accuracy}%`;
+        }
+
+        function enterQuizMode() {
+            state.quiz.active = true;
+            state.quiz.score = 0;
+            state.quiz.total = 0;
+            state.quiz.deck = [];
+            state.quiz.lastAskedId = null;
+            state.quiz.recentQuestionIds = [];
+            state.quiz.wrongTargetId = null;
+            state.quiz.revealedTargetId = null;
+            updateQuizAccuracy();
+
+            document.getElementById('filter-panel').classList.add('hidden');
+            document.getElementById('info-card').classList.add('hidden');
+            document.getElementById('quiz-panel').classList.remove('hidden');
+            gHighlight.selectAll('*').remove();
+
+            refillQuizDeck();
+            nextQuizQuestion();
+        }
+
+        function exitQuizMode() {
+            state.quiz.active = false;
+            state.quiz.wrongTargetId = null;
+            state.quiz.revealedTargetId = null;
+            document.getElementById('quiz-panel').classList.add('hidden');
+            document.getElementById('filter-panel').classList.remove('hidden');
+            gHighlight.selectAll('*').remove();
+            updateLayerVisibility();
+        }
+
+        function getQuizPool() {
+            const cat = state.quiz.category;
+            if (cat === 'countries') return ALL_ITEMS.filter(i => i.type === 'country');
+            if (cat === 'deserts') return ALL_ITEMS.filter(i => i.type === 'desert');
+            if (cat === 'continents_oceans') return ALL_ITEMS.filter(i => i.type === 'continent' || i.type === 'ocean');
+            if (cat === 'provinces') return ALL_ITEMS.filter(i => i.type === 'province');
+            return ALL_ITEMS;
+        }
+
+        function nextQuizQuestion() {
+            gHighlight.selectAll('*').remove();
+            state.quiz.answered = false;
+            state.quiz.wrongTargetId = null;
+            state.quiz.revealedTargetId = null;
+
+            const feedback = document.getElementById('quiz-feedback');
+            feedback.classList.add('hidden');
+
+            const nextItem = drawNextUniqueQuestion();
+            state.quiz.currentTarget = nextItem;
+
+            if (nextItem.type === 'province') {
+                state.layers = { continents: false, oceans: false, countries: false, deserts: false, provinces: true };
+                focusOnCoordinates(35.2, 39.0, 6.8);
+            } else if (nextItem.type === 'desert') {
+                state.layers = { continents: false, oceans: false, countries: false, deserts: true, provinces: false };
+                if (state.currentZoomK > 2.5) resetMapView();
+            } else if (nextItem.type === 'continent' || nextItem.type === 'ocean') {
+                state.layers = { continents: true, oceans: true, countries: false, deserts: false, provinces: false };
+                if (state.currentZoomK > 2.5) resetMapView();
+            } else {
+                state.layers = { continents: false, oceans: false, countries: true, deserts: false, provinces: false };
+                if (state.currentZoomK > 2.5) resetMapView();
+            }
+
+            updateLayerVisibility();
+
+            document.getElementById('quiz-target-badge').textContent = nextItem.type === 'country'
+                ? 'ÜLKE'
+                : nextItem.category.toUpperCase();
+            document.getElementById('quiz-target-name').textContent = nextItem.name;
+        }
+
+        function revealCorrectAnswerOnMap(target, wrongClickedItem = null) {
+            state.quiz.revealedTargetId = target.id;
+            if (wrongClickedItem && wrongClickedItem.id !== target.id) {
+                state.quiz.wrongTargetId = wrongClickedItem.id;
+            }
+
+            // İlgili katmanın açık olduğundan emin ol ve poligon renklerini güncelle
+            if (target.type === 'province') state.layers.provinces = true;
+            if (target.type === 'country') state.layers.countries = true;
+            if (target.type === 'desert') state.layers.deserts = true;
+            if (target.type === 'continent') state.layers.continents = true;
+            if (target.type === 'ocean') state.layers.oceans = true;
+            updateLayerVisibility();
+
+            // Haritayı doğru konuma odakla ve animasyonlu hedef halkası çıkar
+            const targetZoom = target.type === 'province' ? 7.2 : (target.type === 'continent' || target.type === 'ocean' ? 2.2 : 3.6);
+            focusOnCoordinates(target.lon, target.lat, targetZoom);
+
+            // Animasyon sırasında ölçeğe uygun vurgulayıcı çiz
+            setTimeout(() => {
+                showHighlightMarker(
+                    target.lon,
+                    target.lat,
+                    '#10b981',
+                    wrongClickedItem ? { lon: wrongClickedItem.lon, lat: wrongClickedItem.lat } : null
+                );
+            }, 250);
+        }
+
+        function handleQuizSelection(clickedItem) {
+            if (!state.quiz.active || state.quiz.answered) return;
+            const target = state.quiz.currentTarget;
+            if (!target) return;
+
+            state.quiz.answered = true;
+            state.quiz.total += 1;
+            const feedback = document.getElementById('quiz-feedback');
+            feedback.className = 'p-3 rounded-xl text-xs leading-relaxed text-center border';
+
+            const isSamePacific = target.id === 'oc-pacific-w' && (clickedItem.id === 'oc-pacific-w' || clickedItem.id === 'oc-pacific-e');
+            const isCorrect = clickedItem.id === target.id || isSamePacific;
+
+            if (isCorrect) {
+                state.quiz.score += 1;
+                state.quiz.revealedTargetId = target.id;
+                updateLayerVisibility();
+                feedback.classList.add('bg-emerald-500/15', 'text-emerald-700', 'dark:text-emerald-300', 'border-emerald-500/40');
+                feedback.innerHTML = `<strong>Doğru Cevap!</strong> <u>${target.name}</u> (${target.region})`;
+                showHighlightMarker(target.lon, target.lat, '#10b981');
+            } else {
+                feedback.classList.add('bg-rose-500/15', 'text-rose-700', 'dark:text-rose-300', 'border-rose-500/40');
+                feedback.innerHTML = `
+                    <div>Yanlış! Tıkladığın yer: <strong>${clickedItem.name}</strong></div>
+                    <div class="mt-1 text-emerald-700 dark:text-emerald-300 font-semibold">Doğru yer: <u>${target.name}</u> — ${target.region}</div>
+                `;
+                revealCorrectAnswerOnMap(target, clickedItem);
+            }
+
+            updateQuizAccuracy();
+        }
+
+        document.getElementById('quiz-category').addEventListener('change', (e) => {
+            state.quiz.category = e.target.value;
+            state.quiz.deck = [];
+            state.quiz.recentQuestionIds = [];
+            refillQuizDeck();
+            nextQuizQuestion();
+        });
+
+        document.getElementById('quiz-next-btn').addEventListener('click', nextQuizQuestion);
+
+        document.getElementById('quiz-reset-btn').addEventListener('click', () => {
+            state.quiz.score = 0;
+            state.quiz.total = 0;
+            state.quiz.deck = [];
+            state.quiz.lastAskedId = null;
+            state.quiz.recentQuestionIds = [];
+            updateQuizAccuracy();
+            refillQuizDeck();
+            nextQuizQuestion();
+        });
+
+        document.getElementById('quiz-hint-btn').addEventListener('click', () => {
+            const target = state.quiz.currentTarget;
+            if (!target || state.quiz.answered) return;
+            state.quiz.answered = true;
+            state.quiz.total += 1;
+            updateQuizAccuracy();
+
+            const feedback = document.getElementById('quiz-feedback');
+            feedback.className = 'p-3 rounded-xl text-xs leading-relaxed text-center border bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/40';
+            feedback.innerHTML = `<strong>${target.name}</strong> haritada işaretlendi.<br><span class="opacity-85">Konum: ${target.region}</span>`;
+
+            revealCorrectAnswerOnMap(target);
+        });
+
+        // =========================================================================
+        // 10. PENCERE YENİDEN BOYUTLANDIRMA VE BAŞLATMA
+        // =========================================================================
+        window.addEventListener('resize', () => {
+            width = mapContainer.clientWidth || window.innerWidth;
+            height = mapContainer.clientHeight || (window.innerHeight - 60);
+            svg.attr('viewBox', `0 0 ${width} ${height}`);
+            projection = d3.geoNaturalEarth1()
+                .scale(width / 5.4)
+                .translate([width / 2, height / 1.92]);
+            pathGenerator = d3.geoPath().projection(projection);
+
+            gGraticule.selectAll('path').attr('d', pathGenerator);
+            gCountries.selectAll('path.country-path').attr('d', pathGenerator);
+            if (provincesUsingFallback) {
+                gProvinces.selectAll('*').remove();
+                drawTurkeyProvincesVoronoiFallback();
+            } else {
+                gProvinces.selectAll('path.province-path').attr('d', pathGenerator);
+            }
+
+            gCountries.selectAll('.country-label-group').attr('transform', d => {
+                const coords = projection([d.lon, d.lat]);
+                return coords ? `translate(${coords[0]}, ${coords[1]})` : 'translate(-999,-999)';
+            });
+            gProvinces.selectAll('.province-label-group').attr('transform', d => {
+                const coords = projection([d.lon, d.lat]);
+                return coords ? `translate(${coords[0]}, ${coords[1]})` : 'translate(-999,-999)';
+            });
+            updateZoomDependentStyles();
+        });
+
+        window.onload = function () {
+            lucide.createIcons();
+            initMapData();
+        };
+    </script>
+</body>
+
+</html>
