@@ -740,7 +740,7 @@
             { id: 'des-namib', name: 'Namib Çölü', category: 'Çöl', lat: -24.5, lon: 15.0, region: 'Güneybatı Afrika (Namibya)', desc: 'Soğuk Benguela okyanus akıntısının kıyıda buharlaşma ve yağışı engellemesiyle oluşmuş dünyanın en eski kıyı çölüdür.' },
             { id: 'des-atacama', name: 'Atacama Çölü', category: 'Çöl', lat: -23.8, lon: -69.2, region: 'Güney Amerika (Kuzey Şili)', desc: 'And Dağları’nın yağmur gölgesinde kalması ve soğuk Peru (Humboldt) akıntısı nedeniyle dünyanın en kurak sıcak çölüdür.' },
             { id: 'des-arizona', name: 'Arizona (Sonora) Çölü', category: 'Çöl', lat: 32.5, lon: -112.0, region: 'Kuzey Amerika (ABD & Meksika)', desc: 'Kuzey Amerika’nın güneybatısında Yengeç Dönencesi çevresindeki yüksek basınç ve karasallık etkisiyle oluşmuş sıcak çöldür.' },
-            { id: 'des-great-victoria', name: 'Büyük Victoria Çölü', category: 'Çöl', lat: -27.5, lon: 125.0, region: 'Avustralya', desc: 'Oğlak Dönencesi üzerindeki dinamik yüksek basınç etkisiyle Avustralya’nın iç ve batı kesimlerinde yer alan en büyük çöldür.' }
+            { id: 'des-great-victoria', name: 'Büyük Viktorya Çölü', category: 'Çöl', lat: -29.0, lon: 129.0, region: 'Avustralya', desc: 'Oğlak Dönencesi üzerindeki dinamik yüksek basınç etkisiyle Avustralya’nın iç ve batı kesimlerinde yer alan en büyük çöldür.' }
         ];
 
         // Türkiye'nin 81 İli (Plaka Sırasına Göre Eksiksiz Merkez Koordinat ve Bölge Bilgisi)
@@ -1324,31 +1324,21 @@
                 .attr('r', 22)
                 .attr('fill', 'transparent');
 
-            groups.filter(d => d.id === 'des-great-victoria')
-                .append('ellipse')
-                .attr('class', 'desert-region')
-                .attr('rx', 18)
-                .attr('ry', 10)
-                .attr('fill', '#f59e0b')
-                .attr('fill-opacity', 0.72)
-                .attr('stroke', '#92400e')
-                .attr('stroke-width', 0.8);
-
             groups.append('circle')
                 .attr('class', 'desert-halo')
-                .attr('r', d => d.id === 'des-great-victoria' ? 0 : 12)
+                .attr('r', 12)
                 .attr('fill', MAP_THEMES[state.theme].desertHalo);
 
             groups.append('circle')
                 .attr('class', 'desert-dot')
-                .attr('r', d => d.id === 'des-great-victoria' ? 0 : 4.2)
+                .attr('r', 4.2)
                 .attr('fill', '#f59e0b')
                 .attr('stroke', '#fffbeb')
                 .attr('stroke-width', 1.2);
 
             groups.append('text')
                 .attr('class', 'desert-label-text font-bold')
-                .attr('y', d => d.id === 'des-great-victoria' ? 1 : -7.5)
+                .attr('y', -7.5)
                 .attr('text-anchor', 'middle')
                 .attr('font-size', '6.5px')
                 .attr('paint-order', 'stroke')
