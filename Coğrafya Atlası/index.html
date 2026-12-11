@@ -361,11 +361,6 @@
             </div>
 
             <!-- Gündüz / Gece Modu Butonu -->
-            <button id="maintenance-break"
-                class="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 border border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-300 transition-all shrink-0 shadow-sm"
-                title="Bakım molası başlat">
-                <i data-lucide="coffee" class="w-4 h-4"></i>
-            </button>
             <button id="theme-toggle"
                 class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-amber-300 transition-all shrink-0 shadow-sm"
                 title="Gündüz / Gece Modunu Değiştir">
@@ -374,27 +369,6 @@
             </button>
         </div>
     </header>
-
-    <!-- Bakım Molası -->
-    <div id="maintenance-break-overlay"
-        class="hidden fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md items-center justify-center p-4"
-        role="dialog" aria-modal="true" aria-labelledby="maintenance-break-title">
-        <div
-            class="relative w-full max-w-md rounded-3xl border border-amber-300/40 dark:border-amber-400/20 bg-white dark:bg-slate-900 px-6 py-8 text-center shadow-2xl">
-            <div
-                class="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                <i data-lucide="coffee" class="h-7 w-7"></i>
-            </div>
-            <p class="mb-1 text-xs font-bold uppercase tracking-[0.22em] text-amber-600 dark:text-amber-400">Bakım molası</p>
-            <h2 id="maintenance-break-title"
-                class="brand-font text-2xl font-extrabold text-slate-900 dark:text-white">Kısa bir ara verelim</h2>
-            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Bu ekran siz kapatana kadar açık kalacak.</p>
-            <button id="maintenance-break-close"
-                class="mt-7 w-full rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
-                Molayı bitir
-            </button>
-        </div>
-    </div>
 
     <!-- ANA İÇERİK ALANI -->
     <main class="relative flex-1 overflow-hidden bg-[#dbeafe] dark:bg-[#061529] transition-colors duration-300">
@@ -766,7 +740,7 @@
             { id: 'des-namib', name: 'Namib Çölü', category: 'Çöl', lat: -24.5, lon: 15.0, region: 'Güneybatı Afrika (Namibya)', desc: 'Soğuk Benguela okyanus akıntısının kıyıda buharlaşma ve yağışı engellemesiyle oluşmuş dünyanın en eski kıyı çölüdür.' },
             { id: 'des-atacama', name: 'Atacama Çölü', category: 'Çöl', lat: -23.8, lon: -69.2, region: 'Güney Amerika (Kuzey Şili)', desc: 'And Dağları’nın yağmur gölgesinde kalması ve soğuk Peru (Humboldt) akıntısı nedeniyle dünyanın en kurak sıcak çölüdür.' },
             { id: 'des-arizona', name: 'Arizona (Sonora) Çölü', category: 'Çöl', lat: 32.5, lon: -112.0, region: 'Kuzey Amerika (ABD & Meksika)', desc: 'Kuzey Amerika’nın güneybatısında Yengeç Dönencesi çevresindeki yüksek basınç ve karasallık etkisiyle oluşmuş sıcak çöldür.' },
-            { id: 'des-great-victoria', name: 'Büyük Viktorya Çölü', category: 'Çöl', lat: -29.0, lon: 129.0, region: 'Avustralya', desc: 'Oğlak Dönencesi üzerindeki dinamik yüksek basınç etkisiyle Avustralya’nın iç ve batı kesimlerinde yer alan en büyük çöldür.' }
+            { id: 'des-great-victoria', name: 'Büyük Victoria Çölü', category: 'Çöl', lat: -27.5, lon: 125.0, region: 'Avustralya', desc: 'Oğlak Dönencesi üzerindeki dinamik yüksek basınç etkisiyle Avustralya’nın iç ve batı kesimlerinde yer alan en büyük çöldür.' }
         ];
 
         // Türkiye'nin 81 İli (Plaka Sırasına Göre Eksiksiz Merkez Koordinat ve Bölge Bilgisi)
@@ -1350,21 +1324,31 @@
                 .attr('r', 22)
                 .attr('fill', 'transparent');
 
+            groups.filter(d => d.id === 'des-great-victoria')
+                .append('ellipse')
+                .attr('class', 'desert-region')
+                .attr('rx', 18)
+                .attr('ry', 10)
+                .attr('fill', '#f59e0b')
+                .attr('fill-opacity', 0.72)
+                .attr('stroke', '#92400e')
+                .attr('stroke-width', 0.8);
+
             groups.append('circle')
                 .attr('class', 'desert-halo')
-                .attr('r', 12)
+                .attr('r', d => d.id === 'des-great-victoria' ? 0 : 12)
                 .attr('fill', MAP_THEMES[state.theme].desertHalo);
 
             groups.append('circle')
                 .attr('class', 'desert-dot')
-                .attr('r', 4.2)
+                .attr('r', d => d.id === 'des-great-victoria' ? 0 : 4.2)
                 .attr('fill', '#f59e0b')
                 .attr('stroke', '#fffbeb')
                 .attr('stroke-width', 1.2);
 
             groups.append('text')
                 .attr('class', 'desert-label-text font-bold')
-                .attr('y', -7.5)
+                .attr('y', d => d.id === 'des-great-victoria' ? 1 : -7.5)
                 .attr('text-anchor', 'middle')
                 .attr('font-size', '6.5px')
                 .attr('paint-order', 'stroke')
@@ -2255,23 +2239,6 @@
             new ResizeObserver(handleMapResize).observe(mapContainer);
         }
 
-        function closeMaintenanceBreak() {
-            const overlay = document.getElementById('maintenance-break-overlay');
-            overlay.classList.add('hidden');
-            overlay.classList.remove('flex');
-        }
-
-        function openMaintenanceBreak() {
-            document.getElementById('maintenance-break-title').textContent = 'Bakım molası';
-            document.getElementById('maintenance-break-close').textContent = 'Molayı bitir';
-            const overlay = document.getElementById('maintenance-break-overlay');
-            overlay.classList.remove('hidden');
-            overlay.classList.add('flex');
-        }
-
-        document.getElementById('maintenance-break').addEventListener('click', openMaintenanceBreak);
-        document.getElementById('maintenance-break-close').addEventListener('click', closeMaintenanceBreak);
-
         window.onload = function () {
             lucide.createIcons();
 
@@ -2283,7 +2250,6 @@
             }
 
             initMapData();
-            openMaintenanceBreak();
         };
     </script>
 </body>
