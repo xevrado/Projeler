@@ -361,6 +361,11 @@
             </div>
 
             <!-- Gündüz / Gece Modu Butonu -->
+            <button id="maintenance-break"
+                class="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 border border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-300 transition-all shrink-0 shadow-sm"
+                title="Bakım molası başlat">
+                <i data-lucide="coffee" class="w-4 h-4"></i>
+            </button>
             <button id="theme-toggle"
                 class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-amber-300 transition-all shrink-0 shadow-sm"
                 title="Gündüz / Gece Modunu Değiştir">
@@ -369,6 +374,34 @@
             </button>
         </div>
     </header>
+
+    <!-- Bakım Molası -->
+    <div id="maintenance-break-overlay"
+        class="hidden fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md items-center justify-center p-4"
+        role="dialog" aria-modal="true" aria-labelledby="maintenance-break-title">
+        <div
+            class="relative w-full max-w-md rounded-3xl border border-amber-300/40 dark:border-amber-400/20 bg-white dark:bg-slate-900 px-6 py-8 text-center shadow-2xl">
+            <div
+                class="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                <i data-lucide="coffee" class="h-7 w-7"></i>
+            </div>
+            <p class="mb-1 text-xs font-bold uppercase tracking-[0.22em] text-amber-600 dark:text-amber-400">Bakım molası</p>
+            <h2 id="maintenance-break-title"
+                class="brand-font text-2xl font-extrabold text-slate-900 dark:text-white">Kısa bir ara verelim</h2>
+            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Yaklaşık 10 dakika boyunca bakım molası sürecek.</p>
+            <div id="maintenance-break-countdown"
+                class="my-7 font-mono text-6xl font-extrabold tracking-tight text-slate-900 dark:text-white"
+                aria-live="polite">10:00</div>
+            <div class="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                <div id="maintenance-break-progress"
+                    class="h-full w-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 transition-[width] duration-1000"></div>
+            </div>
+            <button id="maintenance-break-close"
+                class="mt-7 w-full rounded-xl border border-slate-300 bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+                Molayı bitir
+            </button>
+        </div>
+    </div>
 
     <!-- ANA İÇERİK ALANI -->
     <main class="relative flex-1 overflow-hidden bg-[#dbeafe] dark:bg-[#061529] transition-colors duration-300">
@@ -2229,6 +2262,52 @@
             new ResizeObserver(handleMapResize).observe(mapContainer);
         }
 
+        // Bakım molası geri sayımı
+        let maintenanceBreakTimer = null;
+        let maintenanceBreakRemaining = 600;
+
+        function closeMaintenanceBreak() {
+            clearInterval(maintenanceBreakTimer);
+            maintenanceBreakTimer = null;
+            const overlay = document.getElementById('maintenance-break-overlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        function updateMaintenanceBreak() {
+            const minutes = Math.floor(maintenanceBreakRemaining / 60);
+            const seconds = maintenanceBreakRemaining % 60;
+            document.getElementById('maintenance-break-countdown').textContent =
+                `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            document.getElementById('maintenance-break-progress').style.width =
+                `${(maintenanceBreakRemaining / 600) * 100}%`;
+
+            if (maintenanceBreakRemaining <= 0) {
+                clearInterval(maintenanceBreakTimer);
+                maintenanceBreakTimer = null;
+                document.getElementById('maintenance-break-title').textContent = 'Bakım molası devam ediyor';
+                document.getElementById('maintenance-break-countdown').textContent = '00:00';
+                document.getElementById('maintenance-break-close').textContent = 'Molayı bitir';
+                return;
+            }
+            maintenanceBreakRemaining -= 1;
+        }
+
+        function openMaintenanceBreak() {
+            clearInterval(maintenanceBreakTimer);
+            maintenanceBreakRemaining = 600;
+            document.getElementById('maintenance-break-title').textContent = 'Bakım molası';
+            document.getElementById('maintenance-break-close').textContent = 'Molayı bitir';
+            const overlay = document.getElementById('maintenance-break-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            updateMaintenanceBreak();
+            maintenanceBreakTimer = setInterval(updateMaintenanceBreak, 1000);
+        }
+
+        document.getElementById('maintenance-break').addEventListener('click', openMaintenanceBreak);
+        document.getElementById('maintenance-break-close').addEventListener('click', closeMaintenanceBreak);
+
         window.onload = function () {
             lucide.createIcons();
 
@@ -2240,6 +2319,7 @@
             }
 
             initMapData();
+            openMaintenanceBreak();
         };
     </script>
 </body>
